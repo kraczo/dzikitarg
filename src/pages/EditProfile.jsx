@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { createPageUrl } from '../utils';
 import { ArrowLeft, Camera, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,8 @@ import { Switch } from '@/components/ui/switch';
 
 export default function EditProfile() {
   const navigate = useNavigate();
+  const { hash } = useLocation();
+  const paymentHeading = useRef(null);
   const queryClient = useQueryClient();
   const [avatarError, setAvatarError] = useState('');
 
@@ -56,10 +58,17 @@ export default function EditProfile() {
     }
   }, [user]);
 
+  useEffect(() => {
+    if (hash === '#dane-do-platnosci' && !isLoading && paymentHeading.current) {
+      paymentHeading.current.focus({ preventScroll: true });
+      paymentHeading.current.scrollIntoView({ block: 'start' });
+    }
+  }, [hash, isLoading]);
+
   const updateProfile = useMutation({
     mutationFn: (data) => base44.auth.updateMe(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['currentUser'] });
+    onSuccess: updatedUser => {
+      queryClient.setQueryData(['currentUser'], updatedUser);
       navigate(createPageUrl('Profile'));
     }
   });
@@ -223,13 +232,13 @@ export default function EditProfile() {
 
         {/* Payment info */}
         <div className="space-y-4">
-          <h2 className="text-sm font-semibold text-[#c4a77d] uppercase tracking-wider">Dane do płatności</h2>
+          <h2 id="dane-do-platnosci" ref={paymentHeading} tabIndex={-1} className="scroll-mt-24 text-sm font-semibold text-[#c4a77d] uppercase tracking-wider">Dane do płatności</h2>
           <p className="text-xs text-[#8b8580] -mt-2">Uzupełnij numer telefonu do BLIK lub konto bankowe, aby umożliwić zakup. Kupujący zobaczy tylko uzupełnione metody.</p>
 
           <div>
-            <Label className="text-[#8b8580]">Numer telefonu do BLIK</Label>
+            <Label htmlFor="blik-number" className="text-[#8b8580]">Numer telefonu do BLIK</Label>
             <Input
-              type="tel"
+              id="blik-number" type="tel"
               value={formData.blik_number}
               onChange={(e) => setFormData(f => ({ ...f, blik_number: e.target.value }))}
               placeholder="+48 123 456 789"
@@ -238,8 +247,9 @@ export default function EditProfile() {
           </div>
 
           <div>
-            <Label className="text-[#8b8580]">Numer konta bankowego</Label>
+            <Label htmlFor="bank-account" className="text-[#8b8580]">Numer konta bankowego</Label>
             <Input
+              id="bank-account"
               value={formData.bank_account}
               onChange={(e) => setFormData(f => ({ ...f, bank_account: e.target.value }))}
               placeholder="PL00 0000 0000 0000 0000 0000 0000"

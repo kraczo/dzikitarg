@@ -1,3 +1,4 @@
+import PaymentDetailsNotice from '@/components/profile/PaymentDetailsNotice';
 import { productPath } from '@/lib/productPath';
 import React, { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -175,6 +176,7 @@ export default function Profile() {
       </div>
 
       <section className="account-next" aria-labelledby="account-next-title">
+        <PaymentDetailsNotice user={user} listings={myListings} />
         <div className="account-next-heading">
           <p>TWÓJ DZIKITARG</p>
           <h2 id="account-next-title">Co chcesz teraz zrobić?</h2>

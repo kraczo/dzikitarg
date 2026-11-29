@@ -1,3 +1,4 @@
+import PaymentDetailsNotice from '@/components/profile/PaymentDetailsNotice';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -191,6 +192,7 @@ export default function MySales() {
       </header>
 
       <div className="px-4 py-4">
+        <PaymentDetailsNotice user={user} listings={myListings} />
         {/* Tabs */}
         <div className="flex gap-2 mb-4">
           <button
@@ -224,7 +226,7 @@ export default function MySales() {
 
         {changeOrder.isError && <p role="alert" className="my-3 text-sm">
           {changeOrder.error.message === 'payment_method_unavailable'
-            ? <>Uzupełnij w <Link className="underline" to="/EditProfile">profilu</Link> dane dla metody wybranej przez kupującego, a następnie zaakceptuj zamówienie.</>
+            ? <>Uzupełnij w <Link className="underline" to="/EditProfile#dane-do-platnosci">profilu</Link> dane dla metody wybranej przez kupującego, a następnie zaakceptuj zamówienie.</>
             : changeOrder.error.message === 'order_state_changed' ? 'Stan zamówienia się zmienił. Sprawdź aktualny status.'
             : 'Nie udało się zapisać zmiany. Sprawdź dane i spróbuj ponownie.'}
         </p>}
