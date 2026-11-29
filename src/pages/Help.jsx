@@ -15,7 +15,7 @@ const faqs = [
   { q: 'Czy mogę sprzedawać pojedyncze, unikatowe przedmioty?', a: 'Tak. dzikitarg.pl jest szczególnie dobrym miejscem dla rzeczy unikatowych, wykonywanych pojedynczo lub w małych seriach.' },
   { q: 'Czy mogę sprzedawać produkty wykonywane na zamówienie?', a: 'Tak, jeżeli charakter produktu i sposób realizacji są jasno opisane w ofercie.' },
   { q: 'Kto odpowiada za produkt?', a: 'Za produkt, jego opis, jakość, zgodność z ofertą oraz realizację zamówienia odpowiada twórca, który go wystawił.' },
-  { q: 'Jak wygląda wysyłka?', a: 'Sposób i koszt wysyłki powinny być jasno określone przy produkcie. Szczegółowe informacje znajdziesz w sekcji **Wysyłka i płatności**.' },
+  { q: 'Jak wygląda wysyłka?', a: 'Sposób dostawy wybierasz przy składaniu zamówienia. Sprzedawca podaje koszt wysyłki przy akceptacji. Szczegółowe informacje znajdziesz w sekcji **Wysyłka i płatności**.' },
   { q: 'Co jeśli chcę zwrócić produkt?', a: 'Zasady zwrotów zależą między innymi od rodzaju produktu oraz okoliczności zakupu. Szczegóły znajdziesz w sekcji **Zwroty i reklamacje** oraz w Regulaminie.' },
   { q: 'Czy mogę skontaktować się z twórcą?', a: 'Tak. Informacje dostępne przy profilu lub produkcie pozwalają poznać autora i jego twórczość.' },
   { q: 'Czy dzikitarg.pl pobiera prowizję?', a: 'Zasady dotyczące opłat i prowizji dla twórców są określone w aktualnych warunkach korzystania z platformy.' },

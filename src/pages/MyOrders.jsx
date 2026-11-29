@@ -100,7 +100,7 @@ export default function MyOrders() {
                       {item?.title || 'Przedmiot'}
                     </h3>
                     <p className="text-lg font-bold text-[#c4a77d]">
-                      {order.amount?.toLocaleString('pl-PL')} zł
+                      {(order.total_amount ?? order.amount)?.toLocaleString('pl-PL')} zł
                     </p>
                     <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full mt-2 ${status.bg}`}>
                       <StatusIcon className={`w-3 h-3 ${status.color}`} />
@@ -108,6 +108,14 @@ export default function MyOrders() {
                     </div>
                   </div>
                 </div>
+
+                {['confirmed', 'shipped', 'delivered'].includes(order.status) && <div className="text-sm space-y-1">
+                  <p>W tym dostawa {Number(order.shipping_cost).toLocaleString('pl-PL')} zł</p>
+                  {order.payment_status === 'paid' && <p>Sprzedawca potwierdził wpłatę.</p>}
+                  {order.payment_status === 'pending' && <p>Oczekuje na wpłatę. {order.guest
+                    ? 'Dane do płatności otrzymasz e-mailem.'
+                    : <Link className="underline" to={`/Messages?item_id=${encodeURIComponent(order.item_id)}&seller=${encodeURIComponent(order.seller_email)}`}>Wiadomości od sprzedawcy</Link>}</p>}
+                </div>}
 
                 {/* Review button or badge */}
                 {alreadyReviewed ? (

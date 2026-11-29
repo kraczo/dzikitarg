@@ -493,6 +493,8 @@ function ItemContent({ itemId }) {
             </div>
           )}
 
+          {item.type !== 'auction' && item.status === 'available' && !item.available_payment_methods?.length &&
+            <p>Sprzedawca nie udostępnił jeszcze metody płatności.</p>}
           {/* Buy Now Bar */}
           {item.status === 'available' && item.type !== 'auction' && (
             <div className="bg-[#2d2a26] rounded-xl p-4 flex items-center gap-4">
@@ -503,6 +505,7 @@ function ItemContent({ itemId }) {
                 </p>
               </div>
               <Button
+                disabled={!item.available_payment_methods?.length}
                 onClick={openCheckout}
                 className="h-12 px-8 bg-[#c23a3a] hover:bg-[#d44a4a] text-white font-bold text-base"
               >
@@ -654,6 +657,7 @@ function ItemContent({ itemId }) {
                 </Button>
               )}
               <Button 
+                disabled={!item.available_payment_methods?.length}
                 onClick={openCheckout}
                 className="flex-1 h-12 bg-[#c23a3a] hover:bg-[#d44a4a] text-white font-bold"
               >

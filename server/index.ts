@@ -1,3 +1,4 @@
+import { OrderFlowError } from './orderPayments.js';
 import { isPrototype } from './siteBrand.js';
 import Fastify from 'fastify';
 import fs from 'node:fs';
@@ -81,6 +82,7 @@ export async function buildServer() {
     : reply.type('text/html').sendFile(splitBrand && isPrototype(request) ? 'dzikitarg.html'
       : splitBrand && ['/', '/index.html'].includes(request.url.split('?')[0]) ? 'legacy-home.html' : 'index.html'));
   app.setErrorHandler((error, request, reply) => {
+    if (error instanceof OrderFlowError) return reply.code(error.statusCode).send({ error: error.message });
     request.log.error(error);
     const statusCode = (error as { statusCode?: number }).statusCode;
     reply.status(statusCode && statusCode < 500 ? statusCode : 500).send({ error: 'internal_error', requestId: request.id });

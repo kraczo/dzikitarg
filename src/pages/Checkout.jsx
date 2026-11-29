@@ -13,13 +13,13 @@ import { Label } from '@/components/ui/label';
 import { motion } from 'framer-motion';
 
 const shippingMethods = [
-  { id: 'paczkomat', label: 'Paczkomat', icon: Package, desc: 'Odbiór 24/7 z paczkomatu', note: 'Dokładny koszt wysyłki do ustalenia ze sprzedawcą' },
-  { id: 'courier', label: 'Kurier', icon: Truck, desc: 'Dostawa na adres domowy', note: 'Dokładny koszt wysyłki do ustalenia ze sprzedawcą' },
+  { id: 'paczkomat', label: 'Paczkomat', icon: Package, desc: 'Odbiór 24/7 z paczkomatu', note: 'Sprzedawca poda koszt przy akceptacji zamówienia' },
+  { id: 'courier', label: 'Kurier', icon: Truck, desc: 'Dostawa na adres domowy', note: 'Sprzedawca poda koszt przy akceptacji zamówienia' },
   { id: 'pickup', label: 'Odbiór osobisty', icon: User, desc: 'Po uzgodnieniu ze sprzedawcą', price: 'Bezpłatnie' },
 ];
 
 const paymentMethods = [
-  { id: 'blik', label: 'BLIK', icon: Smartphone, desc: 'Dane do płatności otrzymasz od sprzedawcy' },
+  { id: 'blik', label: 'BLIK na telefon', icon: Smartphone, desc: 'Dane do płatności otrzymasz od sprzedawcy' },
   { id: 'transfer', label: 'Przelew bankowy', icon: CreditCard, desc: 'Dane do przelewu otrzymasz od sprzedawcy' },
 ];
 
@@ -38,7 +38,7 @@ function OrderForm({ itemId }) {
   const queryClient = useQueryClient();
 
   const [shippingMethod, setShippingMethod] = useState('paczkomat');
-  const [paymentMethod, setPaymentMethod] = useState('blik');
+  const [preferredMethod, setPreferredMethod] = useState('');
   const [receiptItem, setReceiptItem] = useState(null);
   useEffect(() => {
     if (receiptItem) {
@@ -66,6 +66,9 @@ function OrderForm({ itemId }) {
   });
 
   const item = receiptItem || listing;
+  const availableMethods = paymentMethods.filter(method => item?.available_payment_methods?.includes(method.id));
+  const selectedMethod = availableMethods.find(method => method.id === preferredMethod) ?? availableMethods[0];
+  const paymentMethod = selectedMethod?.id;
 
   const { data: user, isLoading: userLoading } = useQuery({
     queryKey: ['currentUser'],
@@ -137,6 +140,9 @@ function OrderForm({ itemId }) {
       }).catch(() => {});
       return order;
     },
+    onError: error => {
+      if (error.message === 'payment_method_unavailable') refetch();
+    },
     onSuccess: result => {
       setOrderId(result.id);
       if (!user) setGuestEmailSent(result.email_sent);
@@ -170,6 +176,11 @@ function OrderForm({ itemId }) {
     </section>;
   }
 
+  if (!selectedMethod) return <section className="checkout-notice" role="status">
+    <h1>Sprzedawca nie udostępnił jeszcze metody płatności.</h1>
+    <Link to={returnHref} onClick={handleReturn}>Wróć do oferty</Link>
+  </section>;
+
   const subtotal = (Number(item.price) * quantity).toLocaleString('pl-PL') + ' zł';
   const summary = <section className="checkout-summary">
     <h2>Podsumowanie zamówienia</h2>
@@ -179,8 +190,8 @@ function OrderForm({ itemId }) {
       <div><dt>Sposób dostawy</dt><dd>{shippingMethods.find(method => method.id === shippingMethod).label}</dd></div>
       {shippingMethod === 'courier' && formData.address && <div><dt>Adres dostawy</dt><dd>{[formData.address, [formData.postal, formData.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')}</dd></div>}
       {shippingMethod === 'paczkomat' && formData.paczkomatId && <div><dt>Numer paczkomatu</dt><dd>{formData.paczkomatId}</dd></div>}
-      <div><dt>Koszt dostawy</dt><dd>{shippingMethod === 'pickup' ? 'Bezpłatnie' : 'Do ustalenia ze sprzedawcą'}</dd></div>
-      <div><dt>Metoda płatności</dt><dd>{paymentMethods.find(method => method.id === paymentMethod).label}</dd></div>
+      <div><dt>Koszt dostawy</dt><dd>{shippingMethod === 'pickup' ? 'Bezpłatnie' : 'Sprzedawca poda przy akceptacji'}</dd></div>
+      <div><dt>Metoda płatności</dt><dd>{selectedMethod.label}</dd></div>
     </dl>
   </section>;
 
@@ -218,7 +229,7 @@ function OrderForm({ itemId }) {
             </div>
             <div>
               <p className="text-sm font-semibold text-[#f5f0e8]">Ustalenie płatności</p>
-              <p className="text-xs text-[#8b8580]">Po potwierdzeniu sprzedawca skontaktuje się z Tobą w sprawie wybranej metody płatności.</p>
+              <p className="text-xs text-[#8b8580]">Po akceptacji otrzymasz kwotę z dostawą i dane do płatności {user ? 'w wiadomościach' : 'e-mailem'}.</p>
             </div>
           </div>
           <div className="flex items-start gap-3">
@@ -409,12 +420,12 @@ function OrderForm({ itemId }) {
           Metoda płatności
         </h2>
         <div className="space-y-2">
-          {paymentMethods.map(method => {
+          {availableMethods.map(method => {
             const Icon = method.icon;
             return (
               <button
                 key={method.id} type="button" aria-pressed={paymentMethod === method.id}
-                onClick={() => setPaymentMethod(method.id)}
+                onClick={() => setPreferredMethod(method.id)}
                 className={`w-full p-4 rounded-xl border-2 transition-all flex items-center gap-4 ${
                   paymentMethod === method.id
                     ? 'border-[#c4a77d] bg-[#c4a77d]/10'
@@ -441,7 +452,7 @@ function OrderForm({ itemId }) {
         {summary}
         <div className="bg-[#2d2a26] rounded-xl p-3">
           <p className="text-xs text-[#8b8580]">
-            Po wysłaniu zgłoszenia sprzedawca otrzyma Twoje dane i skontaktuje się z Tobą w sprawie szczegółów.
+            Po akceptacji zamówienia dostaniesz pełną kwotę i dane do płatności {user ? 'w wiadomościach' : 'e-mailem'}.
           </p>
         </div>
 
@@ -456,7 +467,7 @@ function OrderForm({ itemId }) {
             'Złóż zamówienie'
           )}
         </Button>
-        {sendRequest.isError && <p role="alert" className="text-sm text-[#c23a3a]">{sendRequest.error?.message === 'item_unavailable' ? 'Wybrana liczba sztuk nie jest już dostępna. Odśwież stronę.' : 'Nie udało się złożyć zamówienia. Sprawdź dane i spróbuj ponownie.'}</p>}
+        {sendRequest.isError && <p role="alert" className="text-sm text-[#c23a3a]">{sendRequest.error?.message === 'payment_method_unavailable' ? 'Sprzedawca zmienił dostępne metody płatności. Sprawdź wybór i złóż zamówienie ponownie.' : sendRequest.error?.message === 'item_unavailable' ? 'Wybrana liczba sztuk nie jest już dostępna. Odśwież stronę.' : 'Nie udało się złożyć zamówienia. Sprawdź dane i spróbuj ponownie.'}</p>}
       </form>
     </div>
   );

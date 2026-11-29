@@ -65,8 +65,8 @@ export default function Messages() {
     queryKey: ['messages', user?.email],
     queryFn: async () => {
       if (!user) return [];
-      const sent = await base44.entities.Message.filter({ sender_email: user.email });
-      const received = await base44.entities.Message.filter({ receiver_email: user.email });
+      const sent = await base44.entities.Message.filter({ sender_email: user.email }, '-created_date');
+      const received = await base44.entities.Message.filter({ receiver_email: user.email }, '-created_date');
       const combined = [...sent, ...received];
       // Dedupe by id (in case of overlap) and by content signature (genuine duplicate records)
       const seen = new Set();

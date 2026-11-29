@@ -32,6 +32,7 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
   const isAuction = item.type === 'auction';
   const active = bid.auction?.status === 'active' && (!bid.auction.end_time || new Date(bid.auction.end_time) > new Date()) && !ended;
   const available = item.status === 'available' && (isAuction ? active : item.quantity !== 0);
+  const hasPaymentMethod = Boolean(item.available_payment_methods?.length);
   const stock = item.status === 'sold' ? 'Sprzedane' : item.status === 'reserved' ? 'Zarezerwowane' :
     isAuction && bid.loading ? 'Ładowanie aukcji' : isAuction ? (available ? 'Aukcja trwa' : 'Licytacja niedostępna') :
     !available ? 'Niedostępne' : item.quantity === 1 ? 'Dostępna 1 sztuka' : item.quantity > 1 ? 'Dostępne: ' + item.quantity + ' szt.' : 'Dostępne';
@@ -90,8 +91,9 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
           {intro && <p className="summary">{intro.length > 180 ? intro.slice(0,177).trimEnd() + '…' : intro}</p>}
           <div className="price-line"><strong>{money(isAuction ? bid.auction?.current_bid || bid.auction?.starting_price || item.price : item.price)}</strong><span><i style={{opacity:available ? 1 : .4}} />{stock}</span></div>
           {shippingLabel(item.workshop) && <p className="shipping-label">{shippingLabel(item.workshop)}</p>}
-          {available && !isAuction && <div className="delivery-terms">
-            <p>Koszt wysyłki kurierem lub do paczkomatu ustalisz ze sprzedawcą.</p>
+          {available && !isAuction && !hasPaymentMethod && <p>Sprzedawca nie udostępnił jeszcze metody płatności.</p>}
+          {available && !isAuction && hasPaymentMethod && <div className="delivery-terms">
+            <p>Sprzedawca poda koszt wysyłki przy akceptacji zamówienia.</p>
             <p>Odbiór osobisty jest bezpłatny po uzgodnieniu ze sprzedawcą.</p>
           </div>}
           {isAuction && bid.auction && <div className="bid-details">
@@ -102,7 +104,7 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
 
           <div className="action-row">
             {available && isAuction && user && <input aria-label="Twoja oferta w złotych" type="number" min={bid.min} step=".01" value={bid.amount} onChange={e=>bid.setAmount(e.target.value)} placeholder={String(bid.min)} />}
-            {available && <button className="buy-btn" onClick={isAuction ? bid.submit : buy} disabled={isAuction && user && (!Number.isFinite(parseFloat(bid.amount)) || Number(bid.amount)<bid.min || bid.pending)}>
+            {available && (isAuction || hasPaymentMethod) && <button className="buy-btn" onClick={isAuction ? bid.submit : buy} disabled={isAuction && user && (!Number.isFinite(parseFloat(bid.amount)) || Number(bid.amount)<bid.min || bid.pending)}>
               {isAuction ? user ? 'Licytuj' : 'Zaloguj się, aby licytować' : 'Kup teraz'} <ArrowRight size={18} /></button>}
             <button className="save" disabled={save.pending} aria-label={favorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'} aria-pressed={!!favorite} onClick={save.run}><Heart size={21}/></button>
           </div>

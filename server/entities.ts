@@ -1,3 +1,4 @@
+import { availablePaymentMethods, OrderFlowError, updateOrder } from './orderPayments.js';
 import { workshopDetails } from './workshopFields.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -29,7 +30,7 @@ function portfolioDesign(input: unknown) {
 }
 
 export function serializeItem(row: any) {
-  return { id: publicId(row), created_date: date(row.createdAt), updated_date: date(row.updatedAt), workshop: row.workshop, created_by: row.seller?.email, title: row.title, description: row.description, price: num(row.price), category: row.category, subcategory: row.subcategory, tags: row.tags, era: row.era, style: row.style, condition: row.condition, status: lower(row.status), images: row.images, negotiable: row.negotiable, type: lower(row.type), promoted: row.promoted, featured: row.featured, city: row.city, province: row.province, lat: num(row.lat), lng: num(row.lng), ai_used: row.aiUsed, quantity: row.quantity };
+  return { id: publicId(row), created_date: date(row.createdAt), updated_date: date(row.updatedAt), available_payment_methods: availablePaymentMethods(row.seller ?? {}), workshop: row.workshop, created_by: row.seller?.email, title: row.title, description: row.description, price: num(row.price), category: row.category, subcategory: row.subcategory, tags: row.tags, era: row.era, style: row.style, condition: row.condition, status: lower(row.status), images: row.images, negotiable: row.negotiable, type: lower(row.type), promoted: row.promoted, featured: row.featured, city: row.city, province: row.province, lat: num(row.lat), lng: num(row.lng), ai_used: row.aiUsed, quantity: row.quantity };
 }
 
 function serialize(name: EntityName, row: any): Record<string, any> {
@@ -42,7 +43,7 @@ function serialize(name: EntityName, row: any): Record<string, any> {
     case 'LiveAuction': return { ...base, title: row.title, description: row.description, thumbnail: row.thumbnail, scheduled_time: date(row.scheduledTime), status: lower(row.status), stream_url: row.streamUrl, viewer_count: row.viewerCount, current_item_id: row.currentItem?.legacyId ?? row.currentItemId, items: row.itemIds };
     case 'ChatMessage': return { ...base, live_auction_id: publicId(row.liveAuction), sender_name: row.senderName, sender_email: row.sender?.email ?? row.senderEmail, message: row.message, type: lower(row.type) };
     case 'Message': return { ...base, item_id: publicId(row.item), sender_email: row.sender?.email, receiver_email: row.receiver?.email, message: row.message, image_url: row.imageUrl, file_url: row.fileUrl, file_name: row.fileName, proposed_price: num(row.proposedPrice), type: lower(row.type), read: Boolean(row.readAt) };
-    case 'Order': return { ...base, item_id: publicId(row.item), buyer_email: row.buyer?.email ?? row.guestEmail, guest: !row.buyerId, seller_email: row.item?.seller?.email, buyer_name: row.buyerName, buyer_phone: row.buyerPhone, quantity: row.quantity, amount: num(row.amount), shipping_cost: num(row.shippingCost), total_amount: num(row.totalAmount), payment_method: row.paymentMethod, payment_status: lower(row.paymentStatus), status: lower(row.status), shipping_method: lower(row.shippingMethod), shipping_address: row.shippingAddress, shipping_city: row.shippingCity, shipping_postal: row.shippingPostal, paczkomat_id: row.paczkomatId, tracking_number: row.trackingNumber, notes: row.notes };
+    case 'Order': return { ...base, payment_email_pending: Boolean(row.guestEmail && row.paymentInstructionsCiphertext && !row.paymentEmailSentAt && row.paymentStatus === 'PENDING' && row.status === 'CONFIRMED'), item_id: publicId(row.item), buyer_email: row.buyer?.email ?? row.guestEmail, guest: !row.buyerId, seller_email: row.item?.seller?.email, buyer_name: row.buyerName, buyer_phone: row.buyerPhone, quantity: row.quantity, amount: num(row.amount), shipping_cost: num(row.shippingCost), total_amount: num(row.totalAmount), payment_method: row.paymentMethod, payment_status: lower(row.paymentStatus), status: lower(row.status), shipping_method: lower(row.shippingMethod), shipping_address: row.shippingAddress, shipping_city: row.shippingCity, shipping_postal: row.shippingPostal, paczkomat_id: row.paczkomatId, tracking_number: row.trackingNumber, notes: row.notes };
     case 'Portfolio': return { ...base, artist_email: row.artist?.email, bio: row.bio, images: row.images, instagram: row.instagram, website: row.website, styles: row.styles, theme: row.theme, palette: row.palette };
     case 'PromoCode': return { ...base, code: row.code, description: row.description, active: row.active, uses_left: row.usesLeft, total_uses: row.totalUses };
     case 'PromotePayment': return { ...base, item_id: row.item ? publicId(row.item) : null, user_email: row.user?.email, item_title: row.itemTitle, stripe_session_id: row.stripeSessionId, amount: num(row.amount), type: lower(row.type), status: lower(row.status) };
@@ -103,19 +104,20 @@ async function byPublicId(delegate: any, id: string, include?: any) {
 async function userByEmail(email?: string) { return email ? prisma.user.findUnique({ where: { email: email.toLowerCase() } }) : null; }
 
 async function reserveOrder(itemId: string, buyer: any | null, input: any, guestEmail?: string) {
-  const item = await byPublicId(prisma.item, itemId, { seller: true });
-  if (!item) throw Object.assign(new Error('not_found'), { statusCode: 404 });
-  if (item.type !== 'LISTING' || item.status !== 'AVAILABLE') throw Object.assign(new Error('item_unavailable'), { statusCode: 409 });
-  if (buyer && item.sellerId === buyer.id) throw Object.assign(new Error('self_purchase_not_allowed'), { statusCode: 409 });
-  const quantity = Number(input.quantity ?? 1);
-  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) throw Object.assign(new Error('invalid_quantity'), { statusCode: 400 });
-  if (item.quantity < quantity) throw Object.assign(new Error('item_unavailable'), { statusCode: 409 });
-  const shippingMethod = ['courier', 'pickup'].includes(input.shipping_method) ? input.shipping_method.toUpperCase() : 'PACZKOMAT';
-  const amount = Number(item.price) * quantity;
   return prisma.$transaction(async tx => {
+    const item = await byPublicId(tx.item, itemId, { seller: true });
+    if (!item) throw Object.assign(new Error('not_found'), { statusCode: 404 });
+    if (item.type !== 'LISTING' || item.status !== 'AVAILABLE') throw Object.assign(new Error('item_unavailable'), { statusCode: 409 });
+    if (buyer && item.sellerId === buyer.id) throw Object.assign(new Error('self_purchase_not_allowed'), { statusCode: 409 });
+    const quantity = Number(input.quantity ?? 1);
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) throw Object.assign(new Error('invalid_quantity'), { statusCode: 400 });
+    if (item.quantity < quantity) throw Object.assign(new Error('item_unavailable'), { statusCode: 409 });
+    const shippingMethod = ['courier', 'pickup'].includes(input.shipping_method) ? input.shipping_method.toUpperCase() : 'PACZKOMAT';
+    if (!availablePaymentMethods(item.seller).includes(input.payment_method)) throw new OrderFlowError(409, 'payment_method_unavailable');
+    const amount = item.price.times(quantity);
     const reserved = await tx.item.updateMany({ where: { id: item.id, status: 'AVAILABLE', quantity: { gte: quantity } }, data: { quantity: { decrement: quantity }, ...(item.quantity === quantity ? { status: 'SOLD' } : {}) } });
     if (reserved.count !== 1) throw Object.assign(new Error('item_unavailable'), { statusCode: 409 });
-    return tx.order.create({ data: { itemId: item.id, buyerId: buyer?.id ?? null, guestEmail: guestEmail ?? null, buyerName: input.buyer_name || buyer?.fullName, buyerPhone: input.buyer_phone || buyer?.phone, quantity, amount, shippingCost: 0, totalAmount: amount, paymentMethod: input.payment_method === 'transfer' ? 'transfer' : 'blik', shippingMethod, shippingAddress: input.shipping_address || null, shippingCity: input.shipping_city || null, shippingPostal: input.shipping_postal || null, paczkomatId: input.paczkomat_id || null, notes: input.notes || null }, include: { item: { include: { seller: true } }, buyer: true } });
+    return tx.order.create({ data: { itemId: item.id, buyerId: buyer?.id ?? null, guestEmail: guestEmail ?? null, buyerName: input.buyer_name || buyer?.fullName, buyerPhone: input.buyer_phone || buyer?.phone, quantity, amount, shippingCost: 0, totalAmount: amount, paymentMethod: input.payment_method, shippingMethod, shippingAddress: input.shipping_address || null, shippingCity: input.shipping_city || null, shippingPostal: input.shipping_postal || null, paczkomatId: input.paczkomat_id || null, notes: input.notes || null }, include: { item: { include: { seller: true } }, buyer: true } });
   }, { isolationLevel: 'Serializable' }).catch(error => {
     if (error?.code === 'P2034') throw Object.assign(new Error('item_unavailable'), { statusCode: 409 });
     throw error;
@@ -147,27 +149,7 @@ async function updateEntity(name: EntityName, id: string, input: any, request: F
   if (name === 'Item') { const row = await byPublicId(prisma.item, id); if (!row) throw Object.assign(new Error('not_found'), { statusCode: 404 }); if (row.sellerId !== user.id && user.role !== 'ADMIN') throw Object.assign(new Error('forbidden'), { statusCode: 403 }); const data: any = {}; const map: Record<string,string> = { title:'title', description:'description', price:'price', category:'category', subcategory:'subcategory', tags:'tags', era:'era', style:'style', condition:'condition', images:'images', negotiable:'negotiable', promoted:'promoted', featured:'featured', city:'city', province:'province', lat:'lat', lng:'lng', quantity:'quantity' }; for (const [key, target] of Object.entries(map)) if (key in input) data[target] = input[key]; if ('quantity' in data) { data.quantity = z.coerce.number().int().min(0).max(10000).parse(data.quantity); if (row.type === 'LISTING' && row.status === 'SOLD' && data.quantity > 0) data.status = 'AVAILABLE'; } if ('workshop' in input) data.workshop = workshopDetails(input.workshop); if (input.status) data.status = String(input.status).toUpperCase(); return prisma.item.update({ where: { id: row.id }, data, include: { seller: true } }); }
   if (name === 'Auction') { const row = await byPublicId(prisma.auction, id, { item: true }); if (!row) throw Object.assign(new Error('not_found'), { statusCode: 404 }); if (row.item.sellerId !== user.id && user.role !== 'ADMIN') throw Object.assign(new Error('forbidden'), { statusCode: 403 }); const data: any = {}; if ('current_bid' in input) data.currentBid = Number(input.current_bid); if ('bid_count' in input) data.bidCount = Number(input.bid_count); if ('end_time' in input) data.endTime = new Date(input.end_time); if ('status' in input) data.status = String(input.status).toUpperCase(); if ('description' in input) data.description = input.description; return prisma.auction.update({ where: { id: row.id }, data, include: { item: true } }); }
   if (name === 'Portfolio') { const row = await byPublicId(prisma.portfolio, id); if (!row) throw Object.assign(new Error('not_found'), { statusCode: 404 }); if (row.artistId !== user.id && user.role !== 'ADMIN') throw Object.assign(new Error('forbidden'), { statusCode: 403 }); return prisma.portfolio.update({ where: { id: row.id }, data: { ...portfolioDesign(input), ...('bio' in input ? { bio: input.bio } : {}), ...('images' in input ? { images: input.images } : {}), ...('instagram' in input ? { instagram: input.instagram } : {}), ...('website' in input ? { website: input.website } : {}), ...('styles' in input ? { styles: input.styles } : {}) }, include: { artist: true } }); }
-  if (name === 'Order') {
-    const row = await byPublicId(prisma.order, id, { item: true });
-    if (!row) throw Object.assign(new Error('not_found'), { statusCode: 404 });
-    if (user.id !== row.item.sellerId && user.role !== 'ADMIN') throw Object.assign(new Error('forbidden'), { statusCode: 403 });
-    const data: any = {};
-    if (input.status) data.status = String(input.status).toUpperCase();
-    if (input.payment_status) data.paymentStatus = String(input.payment_status).toUpperCase();
-    if ('tracking_number' in input) data.trackingNumber = input.tracking_number;
-    const updated = await prisma.$transaction(async tx => {
-      const order = await tx.order.update({ where: { id: row.id }, data, include: { item: { include: { seller: true } }, buyer: true } });
-      if (data.status === 'CANCELLED' && row.status !== 'CANCELLED') {
-        await tx.item.update({ where: { id: row.itemId }, data: { quantity: { increment: row.quantity }, status: 'AVAILABLE' } });
-      }
-      return order;
-    });
-    if (updated.guestEmail && data.status && data.status !== row.status) {
-      const status = data.status === 'CONFIRMED' ? 'potwierdzone' : data.status === 'CANCELLED' ? 'anulowane' : 'zaktualizowane';
-      await sendMail(updated.guestEmail, `Twoje zamówienie zostało ${status} — dzikitarg.pl`, `Zamówienie ${updated.id.slice(-8).toUpperCase()} dotyczące „${updated.item.title}” zostało ${status}. W sprawie płatności i dostawy skontaktuje się z Tobą sprzedawca: ${updated.item.seller.email}.`).catch(error => console.error('Guest order status email failed', error));
-    }
-    return updated;
-  }
+  if (name === 'Order') return updateOrder(id, user, input, request.log);
   if (name === 'User') { if (publicId(user) !== id && user.id !== id) requireAdmin(user); const row = await byPublicId(prisma.user, id); if (!row) throw Object.assign(new Error('not_found'), { statusCode: 404 }); const data: any = {}; if (user.role === 'ADMIN') { if (input.role) data.role = String(input.role).toUpperCase(); if (input.status) data.status = String(input.status).toUpperCase(); } return prisma.user.update({ where: { id: row.id }, data }); }
   if (['PromoCode','SiteBanner','PromotePayment','LiveAuction'].includes(name)) requireAdmin(user);
   if (name === 'PromoCode') { const row = await byPublicId(prisma.promoCode, id); return prisma.promoCode.update({ where: { id: row.id }, data: { ...('active' in input ? { active: input.active } : {}), ...('description' in input ? { description: input.description } : {}), ...('uses_left' in input ? { usesLeft: input.uses_left } : {}) } }); }
@@ -234,8 +216,8 @@ export async function registerEntityRoutes(app: FastifyInstance) {
     const subject = `Zamówienie ${order.id.slice(-8).toUpperCase()} — dzikitarg.pl`;
     const details = `${input.quantity} × ${order.item.title}\nKwota za przedmioty: ${Number(order.totalAmount).toFixed(2)} zł\nDostawa: ${input.shipping_method}\nKupujący: ${input.buyer_name}, ${input.buyer_email}, ${input.buyer_phone}`;
     const sent = await Promise.allSettled([
-      sendMail(input.buyer_email, subject, `Otrzymaliśmy Twoje zamówienie. Sprzedawca potwierdzi dostępność i skontaktuje się z Tobą w sprawie płatności i dostawy.\n\n${details}`),
-      sendMail(order.item.seller.email, `Nowe ${subject}`, `Masz nowe zamówienie bez konta kupującego. Zobacz je w panelu sprzedaży i odpowiedz kupującemu na podany adres e-mail.\n\n${details}`),
+      sendMail(input.buyer_email, subject, `Otrzymaliśmy Twoje zamówienie. Po akceptacji wyślemy Ci pełną kwotę z dostawą i dane do płatności.\n\n${details}`),
+      sendMail(order.item.seller.email, `Nowe ${subject}`, `Masz nowe zamówienie bez konta kupującego. W panelu sprzedaży zatwierdź koszt dostawy i zaakceptuj zamówienie.\n\n${details}`),
     ]);
     sent.forEach(result => { if (result.status === 'rejected') request.log.error(result.reason, 'Guest order email failed'); });
     return reply.code(201).send({ id: order.id, email_sent: sent[0].status === 'fulfilled' });

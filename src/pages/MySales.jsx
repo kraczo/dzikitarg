@@ -7,7 +7,13 @@ import { ArrowLeft, Clock, Check, Tag, Phone, Package, X, Star } from 'lucide-re
 import { Button } from '@/components/ui/button';
 import ReviewModal from '@/components/review/ReviewModal';
 
-function PendingOrderCard({ order, item, onConfirm, onReject, isLoading }) {  
+const formatPrice = value => Number(value).toLocaleString('pl-PL', { style: 'currency', currency: 'PLN' });
+
+function PendingOrderCard({ order, item, onConfirm, onReject, isLoading }) {
+  const pickup = order.shipping_method === 'pickup';
+  const [shippingCost, setShippingCost] = useState(pickup ? '0' : '');
+  const validPrice = /^\d{1,10}([.,]\d{1,2})?$/.test(shippingCost);
+  const total = Number(order.amount) + Number(shippingCost.replace(',', '.'));
   const shippingLabel = {
     paczkomat: 'Paczkomat InPost',
     courier: 'Kurier DPD',
@@ -83,38 +89,33 @@ function PendingOrderCard({ order, item, onConfirm, onReject, isLoading }) {
           </div>
         </div>
 
-        {/* Contact prompt */}
-        <div className="bg-[#2d4a2d] rounded-xl px-4 py-3 flex items-start gap-2">
-          <span className="text-lg flex-shrink-0">📞</span>
-          <div className="space-y-1">
-            <p className="text-xs text-[#7cb587] leading-relaxed">
-              Skontaktuj się z kupującym, aby ustalić szczegóły transakcji i dostawy.
-            </p>
-            <p className="text-xs text-[#5a7a5a] leading-relaxed">
-              dzikitarg.pl pełni rolę platformy ogłoszeniowej i nie uczestniczy w procesie płatności ani wysyłki.
-            </p>
+        <form onSubmit={event => {
+          event.preventDefault();
+          if (validPrice && !isLoading) onConfirm(order, shippingCost);
+        }} className="space-y-3">
+          {pickup ? <p>Odbiór osobisty · 0,00 zł</p> : <label className="block">
+            Koszt wysyłki (zł)
+            <input className="block mt-1 p-2 rounded bg-[#2d2a26] text-[#f5f0e8]" type="text"
+              inputMode="decimal" required pattern={String.raw`[0-9]{1,10}([.,][0-9]{1,2})?`}
+              placeholder="np. 15,99" value={shippingCost} onChange={e => setShippingCost(e.target.value)} />
+          </label>}
+          {validPrice && <p>Razem do zapłaty <strong>{formatPrice(total)}</strong></p>}
+          <p className="text-sm">Po akceptacji kupujący otrzyma pełną kwotę i dane do płatności {order.guest ? 'e-mailem' : 'w wiadomościach'}.</p>
+          <div className="flex gap-2">
+            <Button type="submit" disabled={isLoading || !validPrice}
+              className="flex-1 bg-[#5a6650] hover:bg-[#6a7660] text-white font-bold flex items-center justify-center gap-2 h-12">
+              <Check className="w-5 h-5" /> Zaakceptuj zamówienie
+            </Button>
+            <Button
+              type="button" aria-label="Odrzuć zamówienie" onClick={() => onReject(order)}
+              disabled={isLoading}
+              variant="ghost"
+              className="w-12 h-12 p-0 text-[#c23a3a] hover:bg-[#c23a3a]/10 flex-shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </Button>
           </div>
-        </div>
-
-        {/* Actions */}
-        <div className="flex gap-2">
-          <Button
-            onClick={() => onConfirm(order, item)}
-            disabled={isLoading}
-            className="flex-1 bg-[#5a6650] hover:bg-[#6a7660] text-white font-bold flex items-center gap-2 h-12"
-          >
-            <Check className="w-5 h-5" />
-            Zaakceptuj zamówienie
-          </Button>
-          <Button
-            onClick={() => onReject(order)}
-            disabled={isLoading}
-            variant="ghost"
-            className="w-12 h-12 p-0 text-[#c23a3a] hover:bg-[#c23a3a]/10 flex-shrink-0"
-          >
-            <X className="w-5 h-5" />
-          </Button>
-        </div>
+        </form>
       </div>
     </div>
   );
@@ -137,77 +138,36 @@ export default function MySales() {
     enabled: !!user
   });
 
-  const myItemIds = myListings.map(i => i.id);
-
   const { data: pendingOrders = [] } = useQuery({
     queryKey: ['pendingOrders', user?.email],
-    queryFn: async () => {
-      if (!user || myItemIds.length === 0) return [];
-      const orders = await base44.entities.Order.filter({ status: 'pending' });
-      return orders.filter(o => myItemIds.includes(o.item_id));
-    },
-    enabled: !!user && myItemIds.length > 0,
+    queryFn: () => base44.entities.Order.filter({ seller_email: user.email, status: 'pending' }, '-created_date'),
+    enabled: !!user,
     refetchInterval: 10000
   });
 
-  const confirmMutation = useMutation({
-    mutationFn: async ({ order, item }) => {
-      await base44.entities.Order.update(order.id, { status: 'confirmed' });
-      if (order.guest) return;
+  async function refreshOrders() {
+    await Promise.all(['pendingOrders', 'allSellerOrders', 'pendingOrdersForProfile', 'orders', 'myListings']
+      .map(key => queryClient.invalidateQueries({ queryKey: [key] })));
+  }
 
-      // Build payment info message
-      let paymentInfo = '';
-      if (order.payment_method === 'blik') {
-        paymentInfo = user.blik_number
-          ? `📱 Numer do BLIK: *${user.blik_number}*`
-          : '📱 Płatność: BLIK – skontaktuję się z Tobą w sprawie numeru.';
-      } else if (order.payment_method === 'transfer') {
-        paymentInfo = user.bank_account
-          ? `🏦 Numer konta do przelewu:\n${user.bank_account}`
-          : '🏦 Płatność: przelew bankowy – skontaktuję się z Tobą w sprawie numeru konta.';
-      } else {
-        paymentInfo = 'Skontaktuję się z Tobą w sprawie płatności.';
-      }
-
-      await base44.entities.Message.create({
-        item_id: order.item_id,
-        sender_email: user.email,
-        sender_name: user.full_name,
-        receiver_email: order.buyer_email,
-        message: `✅ Twoje zamówienie na "${item.title}" zostało zatwierdzone!\n\n${paymentInfo}\n\nKwota do zapłaty: ${order.total_amount?.toLocaleString('pl-PL')} zł`,
-        type: 'message'
-      });
+  const changeOrder = useMutation({
+    mutationFn: ({ id, changes }) => base44.entities.Order.update(id, changes),
+    onSuccess: async (_order, { changes }) => {
+      if (changes.status === 'confirmed') setActiveTab('sold');
+      await refreshOrders();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries(['pendingOrders']);
-      queryClient.invalidateQueries(['myListings']);
-    }
-  });
-
-  const rejectMutation = useMutation({
-    mutationFn: async (order) => {
-      await base44.entities.Order.update(order.id, { status: 'cancelled' });
-    },
-    onSuccess: () => queryClient.invalidateQueries(['pendingOrders'])
+    onError: error => { if (error.message === 'order_state_changed') refreshOrders(); },
   });
 
   const getItem = (itemId) => myListings.find(i => i.id === itemId);
 
   // All orders for seller's items (confirmed/shipped/delivered)
   const { data: allSellerOrders = [] } = useQuery({
-    queryKey: ['allSellerOrders', user?.email, myItemIds.join(',')],
-    queryFn: async () => {
-      if (!user || myItemIds.length === 0) return [];
-      const [confirmed, shipped, delivered] = await Promise.all([
-        base44.entities.Order.filter({ status: 'confirmed' }),
-        base44.entities.Order.filter({ status: 'shipped' }),
-        base44.entities.Order.filter({ status: 'delivered' }),
-      ]);
-      return [...confirmed, ...shipped, ...delivered]
-        .filter(o => myItemIds.includes(o.item_id))
-        .sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
-    },
-    enabled: !!user && myItemIds.length > 0,
+    queryKey: ['allSellerOrders', user?.email],
+    queryFn: () => base44.entities.Order.filter({
+      seller_email: user.email, status: { $in: ['confirmed', 'shipped', 'delivered'] },
+    }, '-created_date'),
+    enabled: !!user,
     refetchOnMount: true,
   });
 
@@ -262,6 +222,13 @@ export default function MySales() {
           </button>
         </div>
 
+        {changeOrder.isError && <p role="alert" className="my-3 text-sm">
+          {changeOrder.error.message === 'payment_method_unavailable'
+            ? <>Uzupełnij w <Link className="underline" to="/EditProfile">profilu</Link> dane dla metody wybranej przez kupującego, a następnie zaakceptuj zamówienie.</>
+            : changeOrder.error.message === 'order_state_changed' ? 'Stan zamówienia się zmienił. Sprawdź aktualny status.'
+            : 'Nie udało się zapisać zmiany. Sprawdź dane i spróbuj ponownie.'}
+        </p>}
+
         {/* Pending orders */}
         {activeTab === 'pending' && (
           <div className="space-y-3">
@@ -276,9 +243,9 @@ export default function MySales() {
                 key={order.id}
                 order={order}
                 item={getItem(order.item_id)}
-                onConfirm={(o, i) => confirmMutation.mutate({ order: o, item: i })}
-                onReject={(o) => rejectMutation.mutate(o)}
-                isLoading={confirmMutation.isPending || rejectMutation.isPending}
+                onConfirm={(order, cost) => changeOrder.mutate({ id: order.id, changes: { status: 'confirmed', shipping_cost: cost } })}
+                onReject={order => changeOrder.mutate({ id: order.id, changes: { status: 'cancelled' } })}
+                isLoading={changeOrder.isPending}
               />
             ))}
           </div>
@@ -365,6 +332,19 @@ export default function MySales() {
                       </div>
                     </div>
                   </div>
+
+                  <p>Produkty {formatPrice(order.amount)} + dostawa {formatPrice(order.shipping_cost)} = <strong>{formatPrice(order.total_amount)}</strong></p>
+                  {order.payment_email_pending && <div role="status">
+                    <p>E-mail z danymi do płatności oczekuje na wysłanie.</p>
+                    <Button disabled={changeOrder.isPending} onClick={() => changeOrder.mutate({ id: order.id, changes: { resend_payment_email: true } })}>
+                      Ponów wysyłkę danych
+                    </Button>
+                  </div>}
+                  {order.payment_status === 'pending' && <Button disabled={changeOrder.isPending}
+                    onClick={() => changeOrder.mutate({ id: order.id, changes: { payment_status: 'paid' } })}>
+                    Potwierdź otrzymanie wpłaty · {formatPrice(order.total_amount)}
+                  </Button>}
+                  {order.payment_status === 'paid' && <p role="status">Wpłata potwierdzona</p>}
 
                   {/* Review */}
                   {alreadyReviewed ? (

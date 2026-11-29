@@ -19,7 +19,7 @@ function RichText({ text }) {
 const sections = [
   {
     title: 'Jak wygląda zakup na dzikitarg.pl?',
-    body: "dzikitarg.pl jest marketplace'em, który łączy kupujących z niezależnymi twórcami.\n\nKażdy produkt jest oferowany przez konkretnego sprzedawcę. Po zakupie **sprzedający kontaktuje się z kupującym w sprawie realizacji zamówienia, płatności i wysyłki**, zgodnie z zasadami obowiązującymi na platformie.",
+    body: "dzikitarg.pl jest marketplace'em, który łączy kupujących z niezależnymi twórcami.\n\nKażdy produkt jest oferowany przez konkretnego sprzedawcę. Przy składaniu zamówienia wybierasz spośród metod płatności udostępnionych przez sprzedawcę. Po akceptacji otrzymasz pełną kwotę z dostawą i dane do przelewu w wiadomościach, a przy zakupie bez konta — e-mailem.",
   },
   {
     title: 'Płatność',
@@ -27,7 +27,7 @@ const sections = [
   },
   {
     title: 'Wysyłka',
-    body: "Za przygotowanie produktu, jego odpowiednie zapakowanie oraz przekazanie przesyłki przewoźnikowi odpowiada sprzedający.\n\nSposób dostawy i jej koszt powinny być ustalone pomiędzy kupującym a sprzedającym.\n\nW przypadku zakupu produktów od różnych twórców zamówienia mogą być wysyłane w osobnych przesyłkach.",
+    body: "Za przygotowanie produktu, jego odpowiednie zapakowanie oraz przekazanie przesyłki przewoźnikowi odpowiada sprzedający.\n\nSposób dostawy wybierasz przy składaniu zamówienia. Sprzedawca podaje koszt wysyłki przy akceptacji. Odbiór osobisty jest bezpłatny.\n\nW przypadku zakupu produktów od różnych twórców zamówienia mogą być wysyłane w osobnych przesyłkach.",
   },
   {
     title: 'Uszkodzenie lub zaginięcie przesyłki',
