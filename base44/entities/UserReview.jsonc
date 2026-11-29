@@ -1,0 +1,52 @@
+{
+  "name": "UserReview",
+  "type": "object",
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "description": "Reference to the Order"
+    },
+    "seller_email": {
+      "type": "string",
+      "description": "Email of the seller being reviewed"
+    },
+    "buyer_email": {
+      "type": "string",
+      "description": "Email of the buyer being reviewed"
+    },
+    "reviewer_email": {
+      "type": "string",
+      "description": "Email of the reviewer"
+    },
+    "reviewer_name": {
+      "type": "string",
+      "description": "Name of the reviewer"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "buyer_reviews_seller",
+        "seller_reviews_buyer"
+      ],
+      "description": "Who is reviewing whom"
+    },
+    "rating": {
+      "type": "number",
+      "description": "Rating from 1 to 5"
+    },
+    "comment": {
+      "type": "string",
+      "description": "Review comment"
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional description (up to 1000 characters)",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "reviewer_email",
+    "rating",
+    "role"
+  ]
+}

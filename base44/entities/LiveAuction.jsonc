@@ -1,0 +1,53 @@
+{
+  "name": "LiveAuction",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Live session title"
+    },
+    "description": {
+      "type": "string"
+    },
+    "thumbnail": {
+      "type": "string",
+      "description": "Preview image URL"
+    },
+    "scheduled_time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "scheduled",
+        "live",
+        "ended"
+      ],
+      "default": "scheduled"
+    },
+    "stream_url": {
+      "type": "string",
+      "description": "Video stream URL"
+    },
+    "viewer_count": {
+      "type": "number",
+      "default": 0
+    },
+    "current_item_id": {
+      "type": "string",
+      "description": "Currently auctioned item"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "List of item IDs in this live session"
+    }
+  },
+  "required": [
+    "title",
+    "scheduled_time"
+  ]
+}

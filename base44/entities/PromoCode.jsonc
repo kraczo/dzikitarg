@@ -1,0 +1,31 @@
+{
+  "name": "PromoCode",
+  "type": "object",
+  "properties": {
+    "code": {
+      "type": "string",
+      "description": "The promo code"
+    },
+    "description": {
+      "type": "string",
+      "description": "Description / note for this code"
+    },
+    "active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Is this code still valid"
+    },
+    "uses_left": {
+      "type": "number",
+      "description": "How many times it can still be used (null = unlimited)"
+    },
+    "total_uses": {
+      "type": "number",
+      "default": 0,
+      "description": "How many times it has been used"
+    }
+  },
+  "required": [
+    "code"
+  ]
+}

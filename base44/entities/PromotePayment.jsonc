@@ -1,0 +1,54 @@
+{
+  "name": "PromotePayment",
+  "type": "object",
+  "properties": {
+    "item_id": {
+      "type": "string",
+      "description": "Reference to Item"
+    },
+    "item_title": {
+      "type": "string",
+      "description": "Item title at time of payment"
+    },
+    "seller_email": {
+      "type": "string",
+      "description": "Email of the seller"
+    },
+    "stripe_session_id": {
+      "type": "string",
+      "description": "Stripe checkout session ID"
+    },
+    "amount": {
+      "type": "number",
+      "description": "Amount paid in PLN"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "promote",
+        "feature"
+      ],
+      "default": "promote",
+      "description": "Type of promotion paid for"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "paid",
+        "activated",
+        "rejected"
+      ],
+      "default": "paid",
+      "description": "Payment status"
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional description (up to 1000 characters)",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "item_id",
+    "stripe_session_id"
+  ]
+}

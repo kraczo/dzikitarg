@@ -1,0 +1,3 @@
+ALTER TABLE "orders" ALTER COLUMN "buyer_id" DROP NOT NULL;
+ALTER TABLE "orders" ADD COLUMN "guest_email" TEXT;
+ALTER TABLE "orders" ADD COLUMN "quantity" INTEGER NOT NULL DEFAULT 1;

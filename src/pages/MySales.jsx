@@ -1,0 +1,407 @@
+import React, { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { base44 } from '@/api/base44Client';
+import { useNavigate, Link } from 'react-router-dom';
+import { createPageUrl } from '../utils';
+import { ArrowLeft, Clock, Check, Tag, Phone, Package, X, Star } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import ReviewModal from '@/components/review/ReviewModal';
+
+function PendingOrderCard({ order, item, onConfirm, onReject, isLoading }) {  
+  const shippingLabel = {
+    paczkomat: 'Paczkomat InPost',
+    courier: 'Kurier DPD',
+    poczta: 'Poczta Polska',
+    pickup: 'Odbiór osobisty',
+  }[order.shipping_method] || order.shipping_method;
+
+  return (
+    <div className="rounded-xl overflow-hidden border-2 border-[#5a6650] bg-[#1e2a1e]">
+      {/* Green banner */}
+      <div className="bg-[#2d4a2d] px-4 py-2.5 flex items-center gap-2">
+        <div className="w-2.5 h-2.5 rounded-full bg-[#7cb587] animate-pulse flex-shrink-0" />
+        <p className="text-[#7cb587] text-xs font-bold uppercase tracking-wide">
+          🛒 Nowe zamówienie – wymagane zatwierdzenie
+        </p>
+      </div>
+
+      {/* Item + buyer info */}
+      <div className="p-4 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="w-14 h-14 rounded-lg overflow-hidden bg-[#3d3a35] flex-shrink-0">
+            <img
+              src={item?.images?.[0] || 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=100'}
+              alt={item?.title}
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-[#f5f0e8] font-semibold text-sm truncate">{item?.title || '...'}</p>
+            <p className="text-lg font-bold text-[#c4a77d]">{order.total_amount?.toLocaleString('pl-PL')} zł</p>
+            <p className="text-xs text-[#8b8580]">{order.quantity || 1} szt.</p>
+          </div>
+        </div>
+
+        {/* Buyer details */}
+        <div className="bg-[#2d2a26] rounded-xl p-3 space-y-2">
+          <p className="text-xs text-[#8b8580] font-semibold uppercase tracking-wide mb-2">Dane kupującego</p>
+          <div className="flex items-center gap-2">
+            <span className="text-[#c4a77d] text-sm">👤</span>
+            <span className="text-sm text-[#f5f0e8]">{order.buyer_name || '—'}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Phone className="w-4 h-4 text-[#c4a77d] flex-shrink-0" />
+            {order.buyer_phone ? (
+              <a href={`tel:${order.buyer_phone}`} className="text-sm text-[#f5f0e8] font-semibold">{order.buyer_phone}</a>
+            ) : (
+              <span className="text-sm text-[#6b6560]">Brak numeru</span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[#c4a77d] text-sm">✉</span>
+            <span className="text-sm text-[#f5f0e8]">{order.buyer_email}</span>
+          </div>
+          {order.payment_method && (
+            <div className="flex items-center gap-2">
+              <span className="text-[#c4a77d] text-sm">💳</span>
+              <span className="text-sm text-[#f5f0e8]">
+                Preferowana płatność: <span className="font-semibold">
+                  {order.payment_method === 'blik' ? '📱 BLIK' : order.payment_method === 'transfer' ? '🏦 Przelew bankowy' : order.payment_method}
+                </span>
+              </span>
+            </div>
+          )}
+          <div className="flex items-start gap-2">
+            <Package className="w-4 h-4 text-[#c4a77d] flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm text-[#f5f0e8]">{shippingLabel}</p>
+              {order.paczkomat_id && <p className="text-xs text-[#8b8580]">Paczkomat: {order.paczkomat_id}</p>}
+              {order.shipping_address && (
+                <p className="text-xs text-[#8b8580]">{order.shipping_address}, {order.shipping_postal} {order.shipping_city}</p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Contact prompt */}
+        <div className="bg-[#2d4a2d] rounded-xl px-4 py-3 flex items-start gap-2">
+          <span className="text-lg flex-shrink-0">📞</span>
+          <div className="space-y-1">
+            <p className="text-xs text-[#7cb587] leading-relaxed">
+              Skontaktuj się z kupującym, aby ustalić szczegóły transakcji i dostawy.
+            </p>
+            <p className="text-xs text-[#5a7a5a] leading-relaxed">
+              dzikitarg.pl pełni rolę platformy ogłoszeniowej i nie uczestniczy w procesie płatności ani wysyłki.
+            </p>
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex gap-2">
+          <Button
+            onClick={() => onConfirm(order, item)}
+            disabled={isLoading}
+            className="flex-1 bg-[#5a6650] hover:bg-[#6a7660] text-white font-bold flex items-center gap-2 h-12"
+          >
+            <Check className="w-5 h-5" />
+            Zaakceptuj zamówienie
+          </Button>
+          <Button
+            onClick={() => onReject(order)}
+            disabled={isLoading}
+            variant="ghost"
+            className="w-12 h-12 p-0 text-[#c23a3a] hover:bg-[#c23a3a]/10 flex-shrink-0"
+          >
+            <X className="w-5 h-5" />
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function MySales() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState('pending');
+  const [reviewTarget, setReviewTarget] = useState(null);
+
+  const { data: user } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me().catch(() => null)
+  });
+
+  const { data: myListings = [] } = useQuery({
+    queryKey: ['myListings', user?.email],
+    queryFn: () => user ? base44.entities.Item.filter({ created_by: user.email }) : [],
+    enabled: !!user
+  });
+
+  const myItemIds = myListings.map(i => i.id);
+
+  const { data: pendingOrders = [] } = useQuery({
+    queryKey: ['pendingOrders', user?.email],
+    queryFn: async () => {
+      if (!user || myItemIds.length === 0) return [];
+      const orders = await base44.entities.Order.filter({ status: 'pending' });
+      return orders.filter(o => myItemIds.includes(o.item_id));
+    },
+    enabled: !!user && myItemIds.length > 0,
+    refetchInterval: 10000
+  });
+
+  const confirmMutation = useMutation({
+    mutationFn: async ({ order, item }) => {
+      await base44.entities.Order.update(order.id, { status: 'confirmed' });
+      if (order.guest) return;
+
+      // Build payment info message
+      let paymentInfo = '';
+      if (order.payment_method === 'blik') {
+        paymentInfo = user.blik_number
+          ? `📱 Numer do BLIK: *${user.blik_number}*`
+          : '📱 Płatność: BLIK – skontaktuję się z Tobą w sprawie numeru.';
+      } else if (order.payment_method === 'transfer') {
+        paymentInfo = user.bank_account
+          ? `🏦 Numer konta do przelewu:\n${user.bank_account}`
+          : '🏦 Płatność: przelew bankowy – skontaktuję się z Tobą w sprawie numeru konta.';
+      } else {
+        paymentInfo = 'Skontaktuję się z Tobą w sprawie płatności.';
+      }
+
+      await base44.entities.Message.create({
+        item_id: order.item_id,
+        sender_email: user.email,
+        sender_name: user.full_name,
+        receiver_email: order.buyer_email,
+        message: `✅ Twoje zamówienie na "${item.title}" zostało zatwierdzone!\n\n${paymentInfo}\n\nKwota do zapłaty: ${order.total_amount?.toLocaleString('pl-PL')} zł`,
+        type: 'message'
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['pendingOrders']);
+      queryClient.invalidateQueries(['myListings']);
+    }
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: async (order) => {
+      await base44.entities.Order.update(order.id, { status: 'cancelled' });
+    },
+    onSuccess: () => queryClient.invalidateQueries(['pendingOrders'])
+  });
+
+  const getItem = (itemId) => myListings.find(i => i.id === itemId);
+
+  // All orders for seller's items (confirmed/shipped/delivered)
+  const { data: allSellerOrders = [] } = useQuery({
+    queryKey: ['allSellerOrders', user?.email, myItemIds.join(',')],
+    queryFn: async () => {
+      if (!user || myItemIds.length === 0) return [];
+      const [confirmed, shipped, delivered] = await Promise.all([
+        base44.entities.Order.filter({ status: 'confirmed' }),
+        base44.entities.Order.filter({ status: 'shipped' }),
+        base44.entities.Order.filter({ status: 'delivered' }),
+      ]);
+      return [...confirmed, ...shipped, ...delivered]
+        .filter(o => myItemIds.includes(o.item_id))
+        .sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
+    },
+    enabled: !!user && myItemIds.length > 0,
+    refetchOnMount: true,
+  });
+
+  const { data: mySellerReviews = [] } = useQuery({
+    queryKey: ['mySellerReviews', user?.email],
+    queryFn: () => base44.entities.UserReview.filter({ reviewer_email: user.email, role: 'seller_reviews_buyer' }),
+    enabled: !!user
+  });
+
+  const reviewedOrderIds = new Set(mySellerReviews.map(r => r.order_id));
+
+  return (
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-40 bg-[#1a1a1a]/95 backdrop-blur-lg border-b border-[#3d3a35] px-4 py-3">
+        <div className="flex items-center gap-4">
+          <button onClick={() => navigate(-1)} className="p-2 -ml-2">
+            <ArrowLeft className="w-5 h-5 text-[#f5f0e8]" />
+          </button>
+          <h1 className="text-lg font-bold text-[#f5f0e8]">Sprzedaję</h1>
+        </div>
+      </header>
+
+      <div className="px-4 py-4">
+        {/* Tabs */}
+        <div className="flex gap-2 mb-4">
+          <button
+            onClick={() => setActiveTab('pending')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all relative ${
+              activeTab === 'pending'
+                ? 'bg-[#c4a77d] text-[#1a1a1a]'
+                : 'bg-[#2d2a26] text-[#8b8580]'
+            }`}
+          >
+            <Clock className="w-4 h-4" />
+            Oczekujące
+            {pendingOrders.length > 0 && (
+              <span className="ml-1 px-1.5 py-0.5 bg-[#c23a3a] text-white text-xs font-bold rounded-full">
+                {pendingOrders.length}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => setActiveTab('sold')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+              activeTab === 'sold'
+                ? 'bg-[#5a6650] text-white'
+                : 'bg-[#2d2a26] text-[#8b8580]'
+            }`}
+          >
+            <Tag className="w-4 h-4" />
+            Sprzedane ({allSellerOrders.length})
+          </button>
+        </div>
+
+        {/* Pending orders */}
+        {activeTab === 'pending' && (
+          <div className="space-y-3">
+            {pendingOrders.length === 0 && (
+              <div className="text-center py-12 bg-[#2d2a26] rounded-xl">
+                <Clock className="w-12 h-12 text-[#3d3a35] mx-auto mb-3" />
+                <p className="text-[#8b8580]">Brak oczekujących zamówień</p>
+              </div>
+            )}
+            {pendingOrders.map(order => (
+              <PendingOrderCard
+                key={order.id}
+                order={order}
+                item={getItem(order.item_id)}
+                onConfirm={(o, i) => confirmMutation.mutate({ order: o, item: i })}
+                onReject={(o) => rejectMutation.mutate(o)}
+                isLoading={confirmMutation.isPending || rejectMutation.isPending}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Sold items - last transactions */}
+        {activeTab === 'sold' && (
+          <div className="space-y-3">
+            {allSellerOrders.length === 0 && (
+              <div className="text-center py-12 bg-[#2d2a26] rounded-xl">
+                <p className="text-[#8b8580]">Brak transakcji sprzedaży</p>
+              </div>
+            )}
+            {allSellerOrders.map(order => {
+              const item = getItem(order.item_id);
+              const alreadyReviewed = reviewedOrderIds.has(order.id);
+              const shippingLabel = {
+                paczkomat: 'Paczkomat InPost',
+                courier: 'Kurier DPD',
+                poczta: 'Poczta Polska',
+                pickup: 'Odbiór osobisty',
+              }[order.shipping_method] || order.shipping_method;
+
+              const statusLabel = {
+                confirmed: { label: 'Potwierdzone', color: 'text-[#c4a77d] bg-[#c4a77d]/10' },
+                shipped: { label: 'Wysłane', color: 'text-blue-400 bg-blue-400/10' },
+                delivered: { label: 'Dostarczone', color: 'text-[#7cb587] bg-[#7cb587]/10' },
+              }[order.status] || { label: order.status, color: 'text-[#8b8580] bg-[#8b8580]/10' };
+
+              return (
+                <div key={order.id} className="bg-[#2d2a26] rounded-xl p-4 space-y-3">
+                  {/* Item row */}
+                  <Link to={createPageUrl(`ItemDetail?id=${order.item_id}`)} className="flex items-center gap-3">
+                    <div className="w-14 h-14 rounded-lg overflow-hidden bg-[#3d3a35] flex-shrink-0">
+                      <img
+                        src={item?.images?.[0] || 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=100'}
+                        alt={item?.title}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[#f5f0e8] font-semibold text-sm truncate">{item?.title || '—'}</p>
+                      <p className="text-sm font-bold text-[#c4a77d]">{order.total_amount?.toLocaleString('pl-PL')} zł</p>
+                      <p className="text-xs text-[#6b6560]">{new Date(order.created_date).toLocaleDateString('pl-PL')}</p>
+                    </div>
+                    <span className={`px-2 py-1 text-xs font-bold rounded-full flex-shrink-0 ${statusLabel.color}`}>
+                      {statusLabel.label}
+                    </span>
+                  </Link>
+
+                  {/* Buyer details */}
+                  <div className="bg-[#1a1a1a] rounded-xl p-3 space-y-1.5">
+                    <p className="text-xs text-[#8b8580] font-semibold uppercase tracking-wide mb-2">Dane kupującego</p>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[#c4a77d] text-sm">👤</span>
+                      <span className="text-sm text-[#f5f0e8]">{order.buyer_name || '—'}</span>
+                    </div>
+                    {order.buyer_phone && (
+                      <div className="flex items-center gap-2">
+                        <Phone className="w-4 h-4 text-[#c4a77d] flex-shrink-0" />
+                        <a href={`tel:${order.buyer_phone}`} className="text-sm text-[#f5f0e8] font-semibold">{order.buyer_phone}</a>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-2">
+                      <span className="text-[#c4a77d] text-sm">✉</span>
+                      <span className="text-sm text-[#f5f0e8]">{order.buyer_email}</span>
+                    </div>
+                    {order.payment_method && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[#c4a77d] text-sm">💳</span>
+                        <span className="text-sm text-[#f5f0e8]">
+                          {order.payment_method === 'blik' ? '📱 BLIK' : order.payment_method === 'transfer' ? '🏦 Przelew bankowy' : order.payment_method}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-start gap-2">
+                      <Package className="w-4 h-4 text-[#c4a77d] flex-shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm text-[#f5f0e8]">{shippingLabel}</p>
+                        {order.paczkomat_id && <p className="text-xs text-[#8b8580]">Paczkomat: {order.paczkomat_id}</p>}
+                        {order.shipping_address && (
+                          <p className="text-xs text-[#8b8580]">{order.shipping_address}, {order.shipping_postal} {order.shipping_city}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Review */}
+                  {alreadyReviewed ? (
+                    <div className="flex items-center gap-2 px-3 py-2 bg-[#1a1a1a] rounded-lg">
+                      <Star className="w-4 h-4 fill-[#c4a77d] text-[#c4a77d]" />
+                      <span className="text-xs text-[#8b8580]">Ocena kupującego wystawiona</span>
+                    </div>
+                  ) : (
+                    <Button
+                      size="sm"
+                      onClick={() => setReviewTarget({ order, item })}
+                      className="w-full bg-[#2d4a2d] hover:bg-[#3d5a3d] text-[#7cb587] border border-[#5a6650] font-medium"
+                    >
+                      <Star className="w-4 h-4 mr-2" />
+                      Oceń kupującego
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {reviewTarget && (
+        <ReviewModal
+          open={!!reviewTarget}
+          onClose={(submitted) => {
+            if (submitted) queryClient.invalidateQueries(['mySellerReviews', user?.email]);
+            setReviewTarget(null);
+          }}
+          order={reviewTarget.order}
+          item={reviewTarget.item}
+          currentUser={user}
+          role="seller_reviews_buyer"
+        />
+      )}
+    </div>
+  );
+}

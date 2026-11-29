@@ -1,0 +1,4 @@
+.site-progress{position:fixed;z-index:10000;inset:0 0 auto;height:3px;background:#d9bc9b;pointer-events:none;overflow:hidden}
+.site-progress i{display:block;height:100%;width:35%;background:#984322;animation:market-progress 1.05s ease-in-out infinite}
+@keyframes market-progress{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
+@media(prefers-reduced-motion:reduce){.site-progress i{animation:none;width:100%}.market-view *, .market-view *::after,.market-view *::before{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

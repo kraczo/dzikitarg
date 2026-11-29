@@ -1,0 +1,60 @@
+{
+  "name": "Message",
+  "type": "object",
+  "properties": {
+    "item_id": {
+      "type": "string",
+      "description": "Reference to Item"
+    },
+    "sender_email": {
+      "type": "string"
+    },
+    "sender_name": {
+      "type": "string"
+    },
+    "receiver_email": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "image_url": {
+      "type": "string",
+      "description": "Optional image attachment URL"
+    },
+    "file_url": {
+      "type": "string",
+      "description": "Optional file attachment URL"
+    },
+    "file_name": {
+      "type": "string",
+      "description": "Original file name"
+    },
+    "proposed_price": {
+      "type": "number",
+      "description": "Proposed price if negotiating"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "message",
+        "price_offer"
+      ],
+      "default": "message"
+    },
+    "read": {
+      "type": "boolean",
+      "default": false
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional description (up to 1000 characters)",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "item_id",
+    "sender_email",
+    "message"
+  ]
+}

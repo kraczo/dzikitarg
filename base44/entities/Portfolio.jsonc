@@ -1,0 +1,37 @@
+{
+  "name": "Portfolio",
+  "type": "object",
+  "properties": {
+    "artist_email": {
+      "type": "string",
+      "description": "Email of the artist"
+    },
+    "bio": {
+      "type": "string",
+      "description": "Artist bio / short description"
+    },
+    "images": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Portfolio image URLs"
+    },
+    "instagram": {
+      "type": "string"
+    },
+    "website": {
+      "type": "string"
+    },
+    "styles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Art styles"
+    }
+  },
+  "required": [
+    "artist_email"
+  ]
+}

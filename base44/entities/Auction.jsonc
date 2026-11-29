@@ -1,0 +1,56 @@
+{
+  "name": "Auction",
+  "type": "object",
+  "properties": {
+    "item_id": {
+      "type": "string",
+      "description": "Reference to the Item"
+    },
+    "starting_price": {
+      "type": "number",
+      "description": "Starting bid price"
+    },
+    "current_bid": {
+      "type": "number",
+      "description": "Current highest bid"
+    },
+    "bid_increment": {
+      "type": "number",
+      "default": 10,
+      "description": "Minimum bid increment"
+    },
+    "end_time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the auction ends"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "upcoming",
+        "active",
+        "ended",
+        "sold"
+      ],
+      "default": "upcoming"
+    },
+    "winner_email": {
+      "type": "string",
+      "description": "Email of the winning bidder"
+    },
+    "bid_count": {
+      "type": "number",
+      "default": 0
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional description (up to 1000 characters)",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "item_id",
+    "starting_price",
+    "end_time"
+  ]
+}

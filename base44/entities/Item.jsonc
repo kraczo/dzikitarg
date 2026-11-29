@@ -1,0 +1,165 @@
+{
+  "name": "Item",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Name of the item"
+    },
+    "description": {
+      "type": "string",
+      "description": "Detailed description"
+    },
+    "price": {
+      "type": "number",
+      "description": "Fixed price for buy now"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "clothing",
+        "antiques",
+        "numismatics",
+        "collectibles",
+        "vehicles",
+        "furniture",
+        "electronics",
+        "art",
+        "jewelry",
+        "handmade",
+        "diy"
+      ],
+      "description": "Item category"
+    },
+    "subcategory": {
+      "type": "string",
+      "description": "Item subcategory"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Search tags for better discoverability (max 10)"
+    },
+    "era": {
+      "type": "string",
+      "enum": [
+        "pre-1900",
+        "1900-1920",
+        "1920-1945",
+        "1945-1960",
+        "1960-1970",
+        "1970-1980",
+        "1980-1990",
+        "1990-2000",
+        "contemporary",
+        "unknown"
+      ],
+      "description": "Era of the item"
+    },
+    "style": {
+      "type": "string",
+      "enum": [
+        "vintage",
+        "retro",
+        "mid-century",
+        "art-deco",
+        "industrial",
+        "prl",
+        "scandinavian",
+        "rustic",
+        "boho",
+        "minimalism",
+        "modern",
+        "designer",
+        "collectible",
+        "handmade",
+        "artistic",
+        "other"
+      ],
+      "description": "Style of the item"
+    },
+    "condition": {
+      "type": "string",
+      "enum": [
+        "mint",
+        "excellent",
+        "good",
+        "fair",
+        "restoration_needed"
+      ],
+      "description": "Item condition"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "available",
+        "sold",
+        "reserved"
+      ],
+      "default": "available"
+    },
+    "images": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Array of image URLs"
+    },
+    "negotiable": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether price is negotiable"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "listing",
+        "auction"
+      ],
+      "default": "listing"
+    },
+    "promoted": {
+      "type": "boolean",
+      "default": false,
+      "description": "Is item promoted/featured (paid)"
+    },
+    "featured": {
+      "type": "boolean",
+      "default": false,
+      "description": "Is item manually featured by admin (pinned to top)"
+    },
+    "city": {
+      "type": "string",
+      "description": "City where item is located"
+    },
+    "province": {
+      "type": "string",
+      "description": "Province/voivodeship where item is located"
+    },
+    "lat": {
+      "type": "number",
+      "description": "Latitude of item location"
+    },
+    "lng": {
+      "type": "number",
+      "description": "Longitude of item location"
+    },
+    "ai_used": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether AI was used to create this listing (declared by seller)"
+    },
+    "quantity": {
+      "type": "number",
+      "default": 1,
+      "description": "Available quantity of this item"
+    }
+  },
+  "required": [
+    "title",
+    "price",
+    "category"
+  ]
+}

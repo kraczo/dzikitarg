@@ -1,0 +1,41 @@
+{
+  "name": "Bid",
+  "type": "object",
+  "properties": {
+    "auction_id": {
+      "type": "string",
+      "description": "Reference to Auction or LiveAuction"
+    },
+    "item_id": {
+      "type": "string",
+      "description": "Reference to Item"
+    },
+    "amount": {
+      "type": "number",
+      "description": "Bid amount"
+    },
+    "bidder_email": {
+      "type": "string"
+    },
+    "bidder_name": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "auction",
+        "live"
+      ],
+      "default": "auction"
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional description (up to 1000 characters)",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "auction_id",
+    "amount"
+  ]
+}

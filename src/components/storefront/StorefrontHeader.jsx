@@ -1,0 +1,80 @@
+import BrandLogo from '@/components/BrandLogo';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Menu, Search, UserRound, ChevronDown, Armchair, Coffee, Lamp, Flower2, Image, Plus, Store, Moon, Sun } from 'lucide-react';
+import { homeReturnUrl } from './homeReturn';
+import { categories, collections } from './catalog';
+import LanguageSwitcher from '@/i18n/LanguageSwitcher';
+
+import { useTheme } from '@/lib/useTheme';
+import { useLanguage } from '@/i18n/LanguageContext';
+import './theme.css';
+
+const themeLabels = {
+  pl: ['Włącz ciemny motyw', 'Włącz jasny motyw'],
+  en: ['Switch to dark mode', 'Switch to light mode'],
+  uk: ['Увімкнути темну тему', 'Увімкнути світлу тему'],
+  es: ['Activar el tema oscuro', 'Activar el tema claro'],
+};
+
+const icons = [Coffee, Armchair, Lamp, Flower2, Image];
+
+export default function StorefrontHeader({ user, query, searchInputRef, onSearch, onPick, directoryLink = '/pracownie/', homeUrl, homeState, onOpenBrowseLink }) {
+  const {state} = useLocation();
+  const { theme, toggle: toggleTheme } = useTheme();
+  const { language } = useLanguage();
+  const dark = theme === 'dark';
+  const themeLabel = themeLabels[language][dark ? 1 : 0];
+  const returnUrl = homeUrl ?? homeReturnUrl(state);
+  const returnState = homeState ?? state;
+  const [text, setText] = useState(query);
+  const [open, setOpen] = useState(null);
+  const [pinned, setPinned] = useState(false);
+  const header = useRef(null);
+  const trigger = useRef(null);
+  const close = () => { setOpen(null); setPinned(false); };
+  useEffect(() => { setText(query); }, [query]);
+  useEffect(() => {
+    const outside = e => { if (!header.current?.contains(e.target)) close(); };
+    const escape = e => { if (e.key === 'Escape' && header.current?.contains(document.activeElement)) { close(); trigger.current?.focus(); } };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
+  }, []);
+  function toggle(name, button) {
+    trigger.current = button;
+    if (open === name && pinned) close();
+    else { setOpen(name); setPinned(true); }
+  }
+  const category = categories.find(c => c.name === open);
+  return <header className="market-head" ref={header} onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close(); }}
+    onPointerLeave={e => { if (e.pointerType === 'mouse' && !pinned) close(); }}>
+    <div className="mast frame">
+      <button id="menu-glowne" aria-label="Menu" aria-expanded={open === 'menu'} onClick={e => toggle('menu', e.currentTarget)}><Menu /></button>
+      <Link className="brand-name" to={returnUrl} state={returnState} onClick={close}><BrandLogo/></Link>
+      <form role="search" onSubmit={e => { e.preventDefault(); close(); onSearch(text.trim(), e.currentTarget.querySelector('button')); }}>
+        <Search size={19}/><input ref={searchInputRef} type="search" aria-label="Szukaj rękodzieła" placeholder="Czego szukasz?" value={text} onChange={e => setText(e.target.value)}/><button id="szukaj-rekodziela" type="submit">Szukaj</button>
+      </form>
+      <Link className="account" aria-label={user ? 'Moje konto' : 'Zaloguj się'} to={user ? '/Profile' : '/login'}><UserRound/><span>{user ? 'Moje konto' : 'Zaloguj się'}</span></Link>
+      <Link className="sell-button" to={user ? '/CreateItem' : '/login?returnTo=%2FCreateItem'}><Plus size={17}/>Sprzedawaj</Link>
+      <LanguageSwitcher />
+      <button type="button" className="theme-toggle" aria-label={themeLabel} title={themeLabel} onClick={toggleTheme}>
+        {dark ? <Sun size={18} aria-hidden="true"/> : <Moon size={18} aria-hidden="true"/>}
+      </button>
+    </div>
+    <nav className="category-bar frame" aria-label="Pracownie i kategorie">
+      <NavLink id="menu-pracownie" className="studios-link" to={directoryLink} state={state} end onClick={e=>{close();onOpenBrowseLink?.(e);}} onFocus={close}
+        onPointerEnter={e => { if (e.pointerType === 'mouse' && !pinned) close(); }}><Store aria-hidden="true"/>Pracownie</NavLink>
+      {categories.map((c, i) => {
+      const Icon = icons[i];
+      return <button key={c.name} id={'kategoria-' + c.id} aria-expanded={open === c.name}
+        onPointerEnter={e => { if (e.pointerType === 'mouse' && open !== 'menu' && open !== c.name) { trigger.current=e.currentTarget; setOpen(c.name); setPinned(false); } }}
+        onKeyDown={e => { if(e.key === 'ArrowDown') { e.preventDefault(); trigger.current=e.currentTarget; setOpen(c.name); setPinned(true); requestAnimationFrame(()=>header.current?.querySelector('.drop button')?.focus()); } }}
+        onClick={e => toggle(c.name,e.currentTarget)}><Icon/>{c.name}<ChevronDown size={12}/></button>;
+    })}</nav>
+    {category && <div className="drop"><div className="frame drop-body"><div><small>Kategorie</small><h2>{category.name}</h2><button onClick={() => { close(); onPick(category.name, undefined, trigger.current); }}>Zobacz wszystko →</button></div><div className="sub-options">{category.sections.map(([name]) => <button key={name} onClick={() => { close(); onPick(category.name,name,trigger.current); }}>{name}<span>↗</span></button>)}</div></div></div>}
+    {open === 'menu' && <div className="drop"><nav className="frame menu-links" aria-label="Nawigacja" onClick={close}>
+      <Link to={returnUrl} state={returnState}>Strona główna</Link><NavLink to={directoryLink} state={state} onClick={e=>onOpenBrowseLink?.(e, header.current.querySelector('#menu-glowne'))} end>Pracownie</NavLink>{collections.map(c=><Link key={c.id} to={'/?kolekcja='+c.id} onClick={e=>onOpenBrowseLink?.(e, header.current.querySelector('#menu-glowne'))}>{c.name}</Link>)}<Link to="/Favorites">Ulubione</Link><Link to="/ForCreators">Dla twórców</Link><Link to="/Help">Pomoc</Link>
+    </nav></div>}
+  </header>;
+}

@@ -1,0 +1,78 @@
+{
+  "name": "User",
+  "type": "object",
+  "properties": {
+    "role": {
+      "type": "string",
+      "enum": [
+        "admin",
+        "user"
+      ],
+      "default": "user"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "bio": {
+      "type": "string"
+    },
+    "avatar_url": {
+      "type": "string"
+    },
+    "address": {
+      "type": "string"
+    },
+    "city": {
+      "type": "string"
+    },
+    "province": {
+      "type": "string"
+    },
+    "postal_code": {
+      "type": "string"
+    },
+    "notifications_enabled": {
+      "type": "boolean",
+      "default": true
+    },
+    "newsletter_enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "show_phone": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether to show phone number publicly"
+    },
+    "show_email": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether to show email publicly"
+    },
+    "portfolio_active": {
+      "type": "boolean",
+      "default": false
+    },
+    "user_type": {
+      "type": "string"
+    },
+    "terms_accepted": {
+      "type": "boolean",
+      "default": false
+    },
+    "onboarding_done": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "required": [
+    "phone",
+    "bio",
+    "avatar_url",
+    "address",
+    "city",
+    "province",
+    "postal_code",
+    "user_type"
+  ]
+}

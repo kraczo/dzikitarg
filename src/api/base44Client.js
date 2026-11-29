@@ -1,0 +1,80 @@
+import { changePending } from '@/lib/requestActivity';
+
+let csrfToken;
+
+class ApiError extends Error {
+  constructor(message, status, data) { super(message); this.name = 'ApiError'; this.status = status; this.data = data; }
+}
+async function getCsrf() {
+  if (csrfToken) return csrfToken;
+  const response = await fetch('/api/csrf', { credentials: 'include' });
+  csrfToken = (await response.json()).csrfToken;
+  return csrfToken;
+}
+async function api(url, options = {}) {
+  changePending(1);
+  try {
+    const method = options.method ?? 'GET';
+    const headers = new Headers(options.headers);
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) headers.set('csrf-token', await getCsrf());
+    if (options.body && !(options.body instanceof FormData)) headers.set('content-type', 'application/json');
+    const response = await fetch(url, { ...options, method, headers, credentials: 'include' });
+    const data = response.status === 204 ? null : await response.json().catch(() => null);
+    if (!response.ok) throw new ApiError(data?.error || `HTTP ${response.status}`, response.status, data);
+    return data;
+  } finally {
+    changePending(-1);
+  }
+}
+function entityClient(name) {
+  const base = `/api/entities/${name}`;
+  return {
+    list(sort, limit) { const q = new URLSearchParams(); if (sort) q.set('sort', sort); if (limit) q.set('limit', String(limit)); return api(`${base}?${q}`); },
+    filter(filter = {}, sort, limit) { const q = new URLSearchParams({ filter: JSON.stringify(filter) }); if (sort) q.set('sort', sort); if (limit) q.set('limit', String(limit)); return api(`${base}?${q}`); },
+    create(data) { return api(base, { method: 'POST', body: JSON.stringify(data) }); },
+    update(id, data) { return api(`${base}/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }); },
+    delete(id) { return api(`${base}/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+  };
+}
+const entityNames = ['User', 'Item', 'Auction', 'Bid', 'LiveAuction', 'ChatMessage', 'Message', 'Order', 'Portfolio', 'PromoCode', 'PromotePayment', 'SiteBanner', 'Favorite', 'UserFollow', 'UserReview'];
+const entities = Object.fromEntries(entityNames.map(name => [name, entityClient(name)]));
+async function uploadFile({ file, private: isPrivate = false }) { const form = new FormData(); form.append('file', file); return api(`/api/uploads${isPrivate ? '?private=1' : ''}`, { method: 'POST', body: form }); }
+
+export const base44 = {
+  entities,
+  orders: { guest: data => api('/api/orders/guest', { method: 'POST', body: JSON.stringify(data) }) },
+  workshop: {
+    templates: () => api('/api/workshop/templates'),
+    saveTemplate: (name, values) => api('/api/workshop/templates', {method:'POST', body:JSON.stringify({name,values})}),
+    removeTemplate: id => api('/api/workshop/templates/' + encodeURIComponent(id), {method:'DELETE'}),
+    followed: () => api('/api/workshop/followed'),
+    saved: () => api('/api/workshop/saved'),
+    lists: () => api('/api/workshop/lists'),
+    createList: (name, firstItem) => api('/api/workshop/lists', {method:'POST',body:JSON.stringify({name,firstItem})}),
+    include: (id,item,included) => api('/api/workshop/lists/' + encodeURIComponent(id) + '/items/' + encodeURIComponent(item), {method:'PUT',body:JSON.stringify({included})}),
+    share: (id,enabled) => api('/api/workshop/lists/' + encodeURIComponent(id) + '/share', {method:'PUT',body:JSON.stringify({enabled})}),
+    shared: token => api('/api/workshop/shared/' + encodeURIComponent(token)),
+  },
+  studios: { list: () => api('/api/studios') },
+  auth: {
+    async me() { return (await api('/api/auth/me')).user; },
+    register: ({ email, password }) => api('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) }),
+    loginViaEmailPassword: (email, password) => api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+    verifyOtp: ({ email, otpCode }) => api('/api/auth/email/verify', { method: 'POST', body: JSON.stringify({ email, code: otpCode }) }),
+    resendOtp: email => api('/api/auth/email/resend', { method: 'POST', body: JSON.stringify({ email }) }),
+    resetPasswordRequest: email => api('/api/auth/password/forgot', { method: 'POST', body: JSON.stringify({ email }) }),
+    resetPassword: ({ resetToken, newPassword }) => api('/api/auth/password/reset', { method: 'POST', body: JSON.stringify({ token: resetToken, password: newPassword }) }),
+    async updateMe(data) { return (await api('/api/auth/me', { method: 'PATCH', body: JSON.stringify(data) })).user; },
+    async logout(redirectTo = '/') { await api('/api/auth/logout', { method: 'POST' }); if (redirectTo !== false) window.location.assign(redirectTo); },
+    redirectToLogin(returnTo = window.location.pathname + window.location.search + window.location.hash) { window.location.assign(`/login?returnTo=${encodeURIComponent(returnTo)}`); },
+    loginWithProvider(provider, returnTo = '/') { if (provider !== 'google') throw new Error('Unsupported login provider'); window.location.assign('/api/auth/google?returnTo=' + encodeURIComponent(returnTo)); },
+    setToken() {},
+  },
+  integrations: { Core: { UploadFile: uploadFile, InvokeLLM: async () => { throw new ApiError('ai_feature_disabled', 503); } } },
+  functions: { invoke: (name, payload) => api(`/api/functions/${encodeURIComponent(name)}`, { method: 'POST', body: JSON.stringify(payload ?? {}) }) },
+  appLogs: { logUserInApp: async () => undefined },
+  payments: {
+    config: () => api('/api/payments/config'),
+    checkout: data => api('/api/payments/checkout', { method: 'POST', body: JSON.stringify(data) }),
+  },
+};

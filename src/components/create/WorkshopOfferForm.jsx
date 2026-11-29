@@ -1,0 +1,90 @@
+import React, { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Eye, Image as ImageIcon } from 'lucide-react';
+import FulfillmentFields from './FulfillmentFields';
+import { shippingLabel } from '@/lib/workshop';
+import ProductGallery from '../item/ProductGallery';
+import OfferPhotos from './OfferPhotos';
+import './offerForm.css';
+
+const currency = new Intl.NumberFormat('pl-PL', {style:'currency',currency:'PLN',minimumFractionDigits:0,maximumFractionDigits:2});
+const durations = {24:'24 godziny',48:'48 godzin',72:'72 godziny',168:'7 dni'};
+
+export default function WorkshopOfferForm({data, setData, type, setType, images, setImages, upload, categories,
+  busy, setBusy, accepted, setAccepted, publish, pending, publishError, editing = false, auctionPrice, account, draftSaved, children}) {
+  const [review,setReview] = useState(false);
+  const [missingPhoto,setMissingPhoto] = useState(false);
+  const heading = useRef(null);
+  const submit = useRef(null);
+  const category = categories.find(c=>c.id===data.category);
+  const auction = type==='auction';
+  const priceKey = auction ? 'startingPrice' : 'price';
+  const price = editing && auction ? auctionPrice : data[priceKey];
+  const change = (key,value) => setData(previous=>({...previous,[key]:value}));
+
+  function check(e) {
+    e.preventDefault();
+    if (busy) return;
+    if (!images.length && !(editing && data.allowEmptyGallery)) {
+      setMissingPhoto(true);
+      document.querySelector('.offer-add')?.focus();
+      return;
+    }
+    setReview(true);
+    requestAnimationFrame(()=>heading.current?.focus());
+  }
+
+  return <main className={'offer-editor'+(review?' reviewing':'')}>
+    <h1>{review?'Sprawdź ofertę':<>{editing ? 'Edytuj swoją' : 'Dodaj swoją'} <em>pracę.</em></>}</h1>
+    {draftSaved && <p className="offer-note draft-status">Szkic zapisany w tej przeglądarce.</p>}
+    {!review && <a className="offer-preview-jump" href="#podglad-oferty">Zobacz podgląd ↓</a>}
+    <div className="offer-columns">
+      <form hidden={review} onSubmit={check}>
+        <OfferPhotos images={images} setImages={setImages} upload={upload} busy={busy} setBusy={setBusy} requiredError={missingPhoto}/>
+        <section><h2>O przedmiocie</h2>
+          <label className="offer-field">Nazwa pracy<input required value={data.title} onChange={e=>change('title',e.target.value)} placeholder="np. Lampa z drewna „Żar”"/></label>
+          <label className="offer-field"><span id="offer-description-label">Opis</span><textarea aria-labelledby="offer-description-label" rows="4" value={data.description} onChange={e=>change('description',e.target.value)} placeholder="Opisz materiały, wymiary i sposób wykonania."/></label>
+          <div className="offer-pair"><label className="offer-field"><span id="offer-category-label">Kategoria</span><select aria-labelledby="offer-category-label" required={!editing} value={data.category} onChange={e=>setData(previous=>({...previous,category:e.target.value,subcategory:''}))}>
+            <option value="" disabled={editing && !!data.category}>Wybierz kategorię</option>{categories.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}
+          </select></label>
+          {!!category?.subcategories.length && <label className="offer-field"><span id="offer-subcategory-label">Podkategoria</span><select aria-labelledby="offer-subcategory-label" value={data.subcategory} onChange={e=>change('subcategory',e.target.value)}>
+            <option value="">Wybierz podkategorię</option>{category.subcategories.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}
+          </select></label>}</div>
+        </section>
+        <section><div className="offer-row"><h2>Cena i sprzedaż</h2>{editing ? <span className="offer-note">{auction ? 'Aukcja' : 'Stała cena'}</span> : <div className="offer-modes" role="group" aria-label="Sposób sprzedaży">
+          <button type="button" aria-pressed={!auction} onClick={()=>setType('listing')}>Stała cena</button><button type="button" aria-pressed={auction} onClick={()=>setType('auction')}>Aukcja</button>
+        </div>}</div>
+        {editing && auction ? <p className="offer-note">Cena wynika z przebiegu licytacji.</p> : <>
+        <div className="offer-pair">
+          <label className="offer-field">{auction?'Cena wywoławcza (zł)':'Cena (zł)'}<input type="number" min={editing && data.allowZeroPrice ? 0 : 0.01} step="0.01" inputMode="decimal" required placeholder="0,00" value={price} onChange={e=>change(priceKey,e.target.value)}/></label>
+          {auction ? <label className="offer-field"><span id="offer-duration-label">Czas trwania</span><select aria-labelledby="offer-duration-label" value={data.auctionDuration} onChange={e=>change('auctionDuration',e.target.value)}>{Object.entries(durations).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label> :
+          <label className="offer-field">Liczba sztuk<input type="number" min={editing && data.allowZeroStock ? 0 : 1} step="1" required value={data.quantity} onChange={e=>change('quantity',e.target.value)}/></label>}
+        </div>
+        {auction ? <label className="offer-field">Minimalne podbicie (zł)<input type="number" min="0.01" step="0.01" required value={data.bidIncrement} onChange={e=>change('bidIncrement',e.target.value)}/></label> :
+          <label className="offer-check"><input type="checkbox" checked={data.negotiable} onChange={e=>change('negotiable',e.target.checked)}/>Cena do negocjacji</label>}</>}
+        </section>
+        <FulfillmentFields account={account} value={data.workshop} change={v=>change('workshop',v)}/>
+        <details className="offer-extra"><summary>{editing ? 'Dodatkowe informacje' : 'Dodatkowe informacje i dostawa'}</summary><div>{children}</div></details>
+        <button ref={submit} className="offer-primary" type="submit" disabled={busy}>Sprawdź ofertę <ArrowRight size={16}/></button>
+      </form>
+      <aside id="podglad-oferty" className="offer-preview" aria-label="Podgląd oferty">
+        <p className="offer-caption" ref={heading} tabIndex="-1"><Eye size={16}/> Podgląd oferty</p>
+        {images.length ? <div className="product-detail offer-gallery"><ProductGallery key={JSON.stringify(images)} images={images} title={data.title || 'Zdjęcie oferty'}/></div> : <div className="offer-cover blank"><ImageIcon size={32}/><span>Dodaj zdjęcie główne</span></div>}
+        <div className="offer-copy">
+          {category && <p className="offer-category">{category.label}</p>}
+          <h3>{data.title || 'Nazwa pracy'}</h3>
+          <p className="offer-amount">{price != null && price !== '' && Number(price)>=0 ? (auction && !editing?'Od ':'')+currency.format(price) : 'Podaj cenę'}</p>
+          {shippingLabel(data.workshop) && <p>{shippingLabel(data.workshop)}</p>}
+          <p className="offer-description">{data.description || 'Tutaj pojawi się opis Twojej pracy.'}</p>
+        </div>
+        {review && <form className="offer-confirm" onSubmit={e=>{e.preventDefault();if((editing || accepted) && !pending) publish();}}>
+          <p>{auction ? (editing ? 'Aukcja' : 'Aukcja · '+durations[data.auctionDuration]+' · podbicie '+currency.format(data.bidIncrement)) : 'Liczba sztuk: '+data.quantity+(data.negotiable?' · Cena do negocjacji':'')}</p>
+          {!editing && <label className="offer-check"><input required type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>Akceptuję <Link to="/SellerTerms" target="_blank" rel="noopener">Regulamin Sprzedającego</Link>.</span></label>}
+          {publishError && <p role="alert" className="offer-error">{editing ? 'Nie udało się zapisać zmian.' : 'Nie udało się opublikować oferty.'} Spróbuj ponownie.</p>}
+          <div className="offer-actions"><button type="button" disabled={pending} onClick={()=>{setReview(false);requestAnimationFrame(()=>submit.current?.focus());}}>Wróć do edycji</button>
+          <button className="offer-primary" type="submit" disabled={pending}>{editing ? (pending ? 'Zapisywanie…' : 'Zapisz zmiany') : pending?'Publikowanie…':auction?'Rozpocznij aukcję':'Opublikuj ofertę'}</button></div>
+        </form>}
+      </aside>
+    </div>
+  </main>;
+}

@@ -1,0 +1,23 @@
+{
+  "name": "UserFollow",
+  "type": "object",
+  "properties": {
+    "follower_email": {
+      "type": "string",
+      "description": "Email of the user who follows"
+    },
+    "followed_email": {
+      "type": "string",
+      "description": "Email of the user being followed"
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional description (up to 1000 characters)",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "follower_email",
+    "followed_email"
+  ]
+}

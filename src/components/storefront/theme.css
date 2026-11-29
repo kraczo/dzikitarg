@@ -1,0 +1,71 @@
+.workshop .mast .theme-toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+}
+.workshop .mast .theme-toggle:hover { border-color: var(--rust); color: var(--rust); }
+.workshop .mast .theme-toggle:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
+@media (max-width: 700px) {
+  .workshop .market-head .mast form { grid-column: 1 / -2; }
+  .workshop .mast .theme-toggle { grid-column: -2 / -1; grid-row: 2; justify-self: end; }
+}
+
+html.market-dark {
+  color-scheme: dark;
+  --night-page: #211c19;
+  --night-surface: #2c2520;
+  --night-panel: #342c26;
+  --night-raised: #43372e;
+  --night-line: #79695b;
+  --night-text: #f8f1e6;
+  --night-muted: #d6c6b8;
+  --night-accent: #f2ad83;
+  --night-success: #aad6b1;
+  --night-error: #ffb0a1;
+  background: var(--night-page);
+}
+.market-dark body,
+.market-dark .prototype-site { background: var(--night-page); color: var(--night-text); }
+.market-dark .subpage-shell { color-scheme: dark; }
+.market-dark .mast .market-brand-logo { filter: brightness(0) invert(94%) sepia(12%); }
+.market-dark .prototype-maker-line { color: var(--night-muted); }
+.market-dark .prototype-maker-initial { background: var(--night-raised); color: var(--night-text); }
+.market-dark .workshop .sell-button,
+.market-dark .product-detail .buy-btn { background-color: #a64c2b; color: #fffaf2; }
+.market-dark .workshop .sell-button:hover,
+.market-dark .product-detail .buy-btn:hover { background-color: #ac512d; }
+.market-dark .workshop input::placeholder { color: #b9a99d; }
+.market-dark .product-list-dialog [role=alert],
+.market-dark .product-list-undo [role=alert],
+.market-dark .offer-error { color: var(--night-error); }
+
+/* The account forms and their portaled menus use HSL component tokens. */
+html.market-dark body:has(.subpage-shell),
+html.market-dark .onboard-surface {
+  --background: 23 14% 11%;
+  --foreground: 37 56% 94%;
+  --card: 25 16% 15%;
+  --card-foreground: var(--foreground);
+  --primary: 23 81% 74%;
+  --primary-foreground: 20 36% 13%;
+  --secondary: 25 16% 22%;
+  --secondary-foreground: var(--foreground);
+  --accent: 25 17% 23%;
+  --accent-foreground: var(--foreground);
+  --muted: 23 15% 20%;
+  --muted-foreground: 28 23% 78%;
+  --border: 28 14% 38%;
+  --input: 28 14% 44%;
+  --ring: var(--primary);
+  --popover: 26 15% 17%;
+  --popover-foreground: var(--foreground);
+  --destructive: 5 71% 69%;
+}
