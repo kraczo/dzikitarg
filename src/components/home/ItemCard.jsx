@@ -1,3 +1,4 @@
+import { soldItemLabel } from '@/lib/saleStatus';
 import { rememberCard } from '@/lib/rememberCard';
 import { shippingLabel } from '@/lib/workshop';
 import { productPath, prototypeSite } from '@/lib/productPath';
@@ -184,8 +185,8 @@ export default function ItemCard({ item, cardId, detailState, auction, isFavorit
         {/* Sold overlay */}
         {item.status === 'sold' && (
           <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-            <span className="px-4 py-2 bg-[#c23a3a] text-white font-bold text-sm rounded-lg -rotate-12">
-              SPRZEDANE
+            <span className="block text-center mx-2 px-4 py-2 bg-[#c23a3a] text-white font-bold text-sm rounded-lg">
+              {soldItemLabel(item)}
             </span>
           </div>
         )}

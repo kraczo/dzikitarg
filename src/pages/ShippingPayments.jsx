@@ -19,7 +19,7 @@ function RichText({ text }) {
 const sections = [
   {
     title: 'Jak wygląda zakup na dzikitarg.pl?',
-    body: "dzikitarg.pl jest marketplace'em, który łączy kupujących z niezależnymi twórcami.\n\nKażdy produkt jest oferowany przez konkretnego sprzedawcę. Przy składaniu zamówienia wybierasz spośród metod płatności udostępnionych przez sprzedawcę. Po akceptacji otrzymasz pełną kwotę z dostawą i dane do przelewu w wiadomościach, a przy zakupie bez konta — e-mailem.",
+    body: "dzikitarg.pl jest marketplace'em, który łączy kupujących z niezależnymi twórcami.\n\nKażdy produkt jest oferowany przez konkretnego sprzedawcę. Jeśli sprzedawca dodał metody płatności, wybierzesz jedną z nich przy zakupie. W pozostałych przypadkach sprzedawca poda metodę przy akceptacji zamówienia. Po akceptacji otrzymasz pełną kwotę z dostawą i dane do przelewu w wiadomościach, a przy zakupie bez konta — e-mailem.",
   },
   {
     title: 'Płatność',

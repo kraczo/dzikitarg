@@ -1,3 +1,4 @@
+import { confirmedOrderLabel } from '@/lib/saleStatus';
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -8,7 +9,7 @@ import ReviewModal from '@/components/review/ReviewModal';
 import { Link } from 'react-router-dom';
 
 const statusConfig = {
-  pending:   { label: 'Oczekuje',     icon: Clock,        color: 'text-[#d4c46a]',  bg: 'bg-[#d4c46a]/10' },
+  pending:   { label: 'Oczekuje na akceptację',     icon: Clock,        color: 'text-[#d4c46a]',  bg: 'bg-[#d4c46a]/10' },
   confirmed: { label: 'Potwierdzone', icon: Package,      color: 'text-[#7cb587]',  bg: 'bg-[#7cb587]/10' },
   shipped:   { label: 'Wysłane',      icon: Truck,        color: 'text-[#c4a77d]',  bg: 'bg-[#c4a77d]/10' },
   delivered: { label: 'Dostarczone',  icon: CheckCircle,  color: 'text-[#7cb587]',  bg: 'bg-[#7cb587]/10' },
@@ -104,7 +105,7 @@ export default function MyOrders() {
                     </p>
                     <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full mt-2 ${status.bg}`}>
                       <StatusIcon className={`w-3 h-3 ${status.color}`} />
-                      <span className={`text-xs font-medium ${status.color}`}>{status.label}</span>
+                      <span className={`text-xs font-medium ${status.color}`}>{order.status === 'confirmed' ? confirmedOrderLabel(order) : status.label}</span>
                     </div>
                   </div>
                 </div>

@@ -1,3 +1,4 @@
+import { soldItemLabel } from '@/lib/saleStatus';
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -376,8 +377,8 @@ function ItemContent({ itemId }) {
         {/* Status Badge */}
         {item.status === 'sold' && (
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-            <span className="px-6 py-3 bg-[#c23a3a] text-white font-bold text-lg rounded-lg transform -rotate-12 shadow-xl">
-              SPRZEDANE
+            <span className="block text-center mx-2 px-6 py-3 bg-[#c23a3a] text-white font-bold text-lg rounded-lg transform shadow-xl">
+              {soldItemLabel(item)}
             </span>
           </div>
         )}
@@ -493,8 +494,6 @@ function ItemContent({ itemId }) {
             </div>
           )}
 
-          {item.type !== 'auction' && item.status === 'available' && !item.available_payment_methods?.length &&
-            <p>Sprzedawca nie udostępnił jeszcze metody płatności.</p>}
           {/* Buy Now Bar */}
           {item.status === 'available' && item.type !== 'auction' && (
             <div className="bg-[#2d2a26] rounded-xl p-4 flex items-center gap-4">
@@ -505,7 +504,6 @@ function ItemContent({ itemId }) {
                 </p>
               </div>
               <Button
-                disabled={!item.available_payment_methods?.length}
                 onClick={openCheckout}
                 className="h-12 px-8 bg-[#c23a3a] hover:bg-[#d44a4a] text-white font-bold text-base"
               >
@@ -657,7 +655,6 @@ function ItemContent({ itemId }) {
                 </Button>
               )}
               <Button 
-                disabled={!item.available_payment_methods?.length}
                 onClick={openCheckout}
                 className="flex-1 h-12 bg-[#c23a3a] hover:bg-[#d44a4a] text-white font-bold"
               >

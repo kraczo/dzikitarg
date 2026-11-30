@@ -1,3 +1,4 @@
+import { confirmedOrderLabel } from '@/lib/saleStatus';
 import PaymentDetailsNotice from '@/components/profile/PaymentDetailsNotice';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -10,10 +11,16 @@ import ReviewModal from '@/components/review/ReviewModal';
 
 const formatPrice = value => Number(value).toLocaleString('pl-PL', { style: 'currency', currency: 'PLN' });
 
-function PendingOrderCard({ order, item, onConfirm, onReject, isLoading }) {
+function PendingOrderCard({ order, item, seller, onConfirm, onReject, isLoading }) {
   const pickup = order.shipping_method === 'pickup';
   const [shippingCost, setShippingCost] = useState(pickup ? '0' : '');
   const validPrice = /^\d{1,10}([.,]\d{1,2})?$/.test(shippingCost);
+  const [chosenMethod, setChosenMethod] = useState('');
+  const [destination, setDestination] = useState('');
+  const deferred = order.payment_method === 'arrange';
+  const method = deferred ? (chosenMethod || (seller?.bank_account && !seller?.blik_number ? 'transfer' : 'blik')) : order.payment_method;
+  const savedDestination = method === 'blik' ? seller?.blik_number : seller?.bank_account;
+  const needsDestination = !savedDestination?.trim();
   const total = Number(order.amount) + Number(shippingCost.replace(',', '.'));
   const shippingLabel = {
     paczkomat: 'Paczkomat InPost',
@@ -73,7 +80,7 @@ function PendingOrderCard({ order, item, onConfirm, onReject, isLoading }) {
               <span className="text-[#c4a77d] text-sm">💳</span>
               <span className="text-sm text-[#f5f0e8]">
                 Preferowana płatność: <span className="font-semibold">
-                  {order.payment_method === 'blik' ? '📱 BLIK' : order.payment_method === 'transfer' ? '🏦 Przelew bankowy' : order.payment_method}
+                  {order.payment_method === 'blik' ? '📱 BLIK' : order.payment_method === 'transfer' ? '🏦 Przelew bankowy' : order.payment_method === 'arrange' ? 'Do ustalenia przy akceptacji' : order.payment_method}
                 </span>
               </span>
             </div>
@@ -92,7 +99,9 @@ function PendingOrderCard({ order, item, onConfirm, onReject, isLoading }) {
 
         <form onSubmit={event => {
           event.preventDefault();
-          if (validPrice && !isLoading) onConfirm(order, shippingCost);
+          if (validPrice && !isLoading) onConfirm(order, shippingCost, {
+            method, ...(needsDestination ? { destination: destination.trim() } : {}),
+          });
         }} className="space-y-3">
           {pickup ? <p>Odbiór osobisty · 0,00 zł</p> : <label className="block">
             Koszt wysyłki (zł)
@@ -100,10 +109,22 @@ function PendingOrderCard({ order, item, onConfirm, onReject, isLoading }) {
               inputMode="decimal" required pattern={String.raw`[0-9]{1,10}([.,][0-9]{1,2})?`}
               placeholder="np. 15,99" value={shippingCost} onChange={e => setShippingCost(e.target.value)} />
           </label>}
+          {deferred && <label className="block">Metoda płatności dla tego zamówienia
+            <select className="block mt-1 p-2 rounded bg-[#2d2a26] text-[#f5f0e8]" value={method} onChange={event => { setChosenMethod(event.target.value); setDestination(''); }}>
+              <option value="blik">BLIK na telefon</option>
+              <option value="transfer">Przelew bankowy</option>
+            </select>
+          </label>}
+          {needsDestination && <label className="block">
+            {method === 'blik' ? 'Numer telefonu do BLIK' : 'Numer konta bankowego'}
+            <input className="block mt-1 p-2 rounded bg-[#2d2a26] text-[#f5f0e8]" type={method === 'blik' ? 'tel' : 'text'}
+              value={destination} required maxLength={64} onChange={event => setDestination(event.target.value)} />
+            <small>Dane zostaną użyte tylko dla tego zamówienia.</small>
+          </label>}
           {validPrice && <p>Razem do zapłaty <strong>{formatPrice(total)}</strong></p>}
           <p className="text-sm">Po akceptacji kupujący otrzyma pełną kwotę i dane do płatności {order.guest ? 'e-mailem' : 'w wiadomościach'}.</p>
           <div className="flex gap-2">
-            <Button type="submit" disabled={isLoading || !validPrice}
+            <Button type="submit" disabled={isLoading || !validPrice || (needsDestination && !destination.trim())}
               className="flex-1 bg-[#5a6650] hover:bg-[#6a7660] text-white font-bold flex items-center justify-center gap-2 h-12">
               <Check className="w-5 h-5" /> Zaakceptuj zamówienie
             </Button>
@@ -147,7 +168,7 @@ export default function MySales() {
   });
 
   async function refreshOrders() {
-    await Promise.all(['pendingOrders', 'allSellerOrders', 'pendingOrdersForProfile', 'orders', 'myListings']
+    await Promise.all(['pendingOrders', 'allSellerOrders', 'pendingOrdersForProfile', 'orders', 'myListings', 'item', 'items', 'orderItems', 'soldItems']
       .map(key => queryClient.invalidateQueries({ queryKey: [key] })));
   }
 
@@ -227,6 +248,7 @@ export default function MySales() {
         {changeOrder.isError && <p role="alert" className="my-3 text-sm">
           {changeOrder.error.message === 'payment_method_unavailable'
             ? <>Uzupełnij w <Link className="underline" to="/EditProfile#dane-do-platnosci">profilu</Link> dane dla metody wybranej przez kupującego, a następnie zaakceptuj zamówienie.</>
+            : changeOrder.error.message === 'invalid_payment_destination' ? 'Sprawdź numer telefonu do BLIK lub numer rachunku.'
             : changeOrder.error.message === 'order_state_changed' ? 'Stan zamówienia się zmienił. Sprawdź aktualny status.'
             : 'Nie udało się zapisać zmiany. Sprawdź dane i spróbuj ponownie.'}
         </p>}
@@ -245,7 +267,8 @@ export default function MySales() {
                 key={order.id}
                 order={order}
                 item={getItem(order.item_id)}
-                onConfirm={(order, cost) => changeOrder.mutate({ id: order.id, changes: { status: 'confirmed', shipping_cost: cost } })}
+                seller={user}
+                onConfirm={(order, cost, payment) => changeOrder.mutate({ id: order.id, changes: { status: 'confirmed', shipping_cost: cost, payment } })}
                 onReject={order => changeOrder.mutate({ id: order.id, changes: { status: 'cancelled' } })}
                 isLoading={changeOrder.isPending}
               />
@@ -272,7 +295,7 @@ export default function MySales() {
               }[order.shipping_method] || order.shipping_method;
 
               const statusLabel = {
-                confirmed: { label: 'Potwierdzone', color: 'text-[#c4a77d] bg-[#c4a77d]/10' },
+                confirmed: { label: confirmedOrderLabel(order), color: 'text-[#c4a77d] bg-[#c4a77d]/10' },
                 shipped: { label: 'Wysłane', color: 'text-blue-400 bg-blue-400/10' },
                 delivered: { label: 'Dostarczone', color: 'text-[#7cb587] bg-[#7cb587]/10' },
               }[order.status] || { label: order.status, color: 'text-[#8b8580] bg-[#8b8580]/10' };
@@ -319,7 +342,7 @@ export default function MySales() {
                       <div className="flex items-center gap-2">
                         <span className="text-[#c4a77d] text-sm">💳</span>
                         <span className="text-sm text-[#f5f0e8]">
-                          {order.payment_method === 'blik' ? '📱 BLIK' : order.payment_method === 'transfer' ? '🏦 Przelew bankowy' : order.payment_method}
+                          {order.payment_method === 'blik' ? '📱 BLIK' : order.payment_method === 'transfer' ? '🏦 Przelew bankowy' : order.payment_method === 'arrange' ? 'Do ustalenia przy akceptacji' : order.payment_method}
                         </span>
                       </div>
                     )}

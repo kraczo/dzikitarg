@@ -26,11 +26,31 @@ const shippingPrice = z.union([z.number().finite(), z.string()]).transform(Strin
   .refine(value => /^\d{1,10}([.,]\d{1,2})?$/.test(value))
   .transform(value => new Prisma.Decimal(value.replace(',', '.')));
 
-function instructions(order: Order, shipping: Prisma.Decimal, total: Prisma.Decimal) {
-  const { seller } = order.item;
-  const method = z.enum(['blik', 'transfer']).safeParse(order.paymentMethod);
-  const destination = method.success && decryptProfileValue(destinations(seller)[method.data]);
+const paymentMethod = z.enum(['blik', 'transfer']);
+const confirmationDetails = z.object({
+  method: paymentMethod,
+  destination: z.string().trim().min(1).max(64).optional(),
+}).strict();
+type ConfirmationDetails = z.infer<typeof confirmationDetails>;
+
+function resolvePayment(order: Order, details?: ConfirmationDetails) {
+  const method = paymentMethod.safeParse(details?.method ?? order.paymentMethod);
+  if (!method.success || (order.paymentMethod !== 'arrange' && order.paymentMethod !== method.data)) {
+    throw new OrderFlowError(409, 'payment_method_unavailable');
+  }
+  const supplied = details?.destination?.replace(/\s/g, '');
+  if (supplied) {
+    const valid = method.data === 'blik' ? /^\+?\d{7,15}$/.test(supplied)
+      : /^(?:\d{26}|[A-Z]{2}\d{2}[A-Z0-9]{11,30})$/i.test(supplied);
+    if (!valid) throw new OrderFlowError(400, 'invalid_payment_destination');
+  }
+  const destination = supplied ?? decryptProfileValue(destinations(order.item.seller)[method.data]);
   if (!destination) throw new OrderFlowError(409, 'payment_method_unavailable');
+  return { method: method.data, destination };
+}
+
+function instructions(order: Order, shipping: Prisma.Decimal, total: Prisma.Decimal, payment: ReturnType<typeof resolvePayment>) {
+  const { seller } = order.item;
   const recipient = seller.shippingName || seller.fullName || seller.email;
   return [
     `Sprzedawca zaakceptował zamówienie ${orderNumber(order)} na „${order.item.title}”.`,
@@ -38,7 +58,7 @@ function instructions(order: Order, shipping: Prisma.Decimal, total: Prisma.Deci
     `Dostawa: ${money(shipping)}`,
     `Razem do zapłaty: ${money(total)}`,
     `Odbiorca: ${recipient}`,
-    order.paymentMethod === 'blik' ? `Przelew BLIK na telefon: ${destination}` : `Numer konta do przelewu: ${destination}`,
+    payment.method === 'blik' ? `Przelew BLIK na telefon: ${payment.destination}` : `Numer konta do przelewu: ${payment.destination}`,
     `Tytuł przelewu: Zamówienie ${orderNumber(order)}`,
   ].join('\n');
 }
@@ -68,7 +88,7 @@ async function deliverGuestInstructions(order: Order, log: FastifyBaseLogger) {
 }
 
 const actions = z.union([
-  z.object({ status: z.literal('confirmed'), shipping_cost: shippingPrice }).strict(),
+  z.object({ status: z.literal('confirmed'), shipping_cost: shippingPrice, payment: confirmationDetails.optional() }).strict(),
   z.object({ payment_status: z.literal('paid') }).strict(),
   z.object({ resend_payment_email: z.literal(true) }).strict(),
   z.object({ status: z.enum(['cancelled', 'shipped', 'delivered']).optional(), tracking_number: z.string().nullable().optional() }).strict()
@@ -95,10 +115,11 @@ export async function updateOrder(id: string, actor: { id: string; role: string 
     if (row.status !== 'PENDING') throw conflict();
     const total = row.amount.plus(shipping);
     if (total.gte('10000000000')) throw new OrderFlowError(400, 'order_total_too_large');
-    const message = instructions(row, shipping, total);
+    const payment = resolvePayment(row, action.payment);
+    const message = instructions(row, shipping, total, payment);
     const confirmed = await prisma.$transaction(async tx => {
       const changed = await tx.order.updateMany({ where: { id: row.id, status: 'PENDING' },
-        data: { status: 'CONFIRMED', shippingCost: shipping, totalAmount: total, paymentInstructionsCiphertext: encryptProfileValue(message) } });
+        data: { status: 'CONFIRMED', paymentMethod: payment.method, shippingCost: shipping, totalAmount: total, paymentInstructionsCiphertext: encryptProfileValue(message) } });
       if (!changed.count) throw conflict();
       if (row.buyerId) await tx.message.create({ data: {
         itemId: row.itemId, senderId: row.item.sellerId, receiverId: row.buyerId, message,

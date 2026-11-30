@@ -1,3 +1,4 @@
+import { soldItemLabel } from '@/lib/saleStatus';
 import { productPath, prototypeSite } from '@/lib/productPath';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -23,13 +24,12 @@ export default function ProfileItemCard({ item, onDelete, hasPendingOrder }) {
   const [deleting, setDeleting] = useState(false);
   const [showPromoteModal, setShowPromoteModal] = useState(false);
   const [promoted, setPromoted] = useState(item.promoted);
-  const [itemStatus, setItemStatus] = useState(item.status);
+  const itemStatus = item.status;
   const [relisting, setRelisting] = useState(false);
 
   const handleRelist = async () => {
     setRelisting(true);
     await base44.entities.Item.update(item.id, { status: 'available' });
-    setItemStatus('available');
     setRelisting(false);
     if (onDelete) onDelete(item.id); // refresh parent
   };
@@ -89,8 +89,8 @@ export default function ProfileItemCard({ item, onDelete, hasPendingOrder }) {
 
             {itemStatus === 'sold' && (
               <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                <span className="px-4 py-2 bg-[#c23a3a] text-white font-bold text-sm rounded-lg transform -rotate-12">
-                  SPRZEDANE
+                <span className="block text-center mx-2 px-4 py-2 bg-[#c23a3a] text-white font-bold text-sm rounded-lg transform">
+                  {soldItemLabel(item)}
                 </span>
               </div>
             )}

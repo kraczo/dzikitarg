@@ -68,7 +68,8 @@ function OrderForm({ itemId }) {
   const item = receiptItem || listing;
   const availableMethods = paymentMethods.filter(method => item?.available_payment_methods?.includes(method.id));
   const selectedMethod = availableMethods.find(method => method.id === preferredMethod) ?? availableMethods[0];
-  const paymentMethod = selectedMethod?.id;
+  const paymentMethod = selectedMethod?.id ?? 'arrange';
+  const paymentLabel = selectedMethod?.label ?? 'Sprzedawca poda dane przy akceptacji';
 
   const { data: user, isLoading: userLoading } = useQuery({
     queryKey: ['currentUser'],
@@ -107,7 +108,6 @@ function OrderForm({ itemId }) {
         paczkomat_id: shippingMethod === 'paczkomat' ? formData.paczkomatId.trim() : '', terms_accepted: guest.terms, website: guest.website,
       });
       const selectedShippingLabel = shippingMethods.find(s => s.id === shippingMethod)?.label || shippingMethod;
-      const selectedPaymentLabel = paymentMethods.find(p => p.id === paymentMethod)?.label || paymentMethod;
 
       let shippingDetails = `Metoda wysyłki: ${selectedShippingLabel}\n`;
       if (shippingMethod === 'paczkomat') shippingDetails += `Numer paczkomatu: ${formData.paczkomatId}\n`;
@@ -115,7 +115,7 @@ function OrderForm({ itemId }) {
         shippingDetails += `Adres: ${formData.address}, ${formData.postal} ${formData.city}\n`;
       }
       if (formData.phone) shippingDetails += `Telefon: ${formData.phone}\n`;
-      shippingDetails += `Metoda płatności: ${selectedPaymentLabel}`;
+      shippingDetails += `Metoda płatności: ${paymentLabel}`;
 
       const order = await base44.entities.Order.create({
         item_id: itemId,
@@ -176,11 +176,6 @@ function OrderForm({ itemId }) {
     </section>;
   }
 
-  if (!selectedMethod) return <section className="checkout-notice" role="status">
-    <h1>Sprzedawca nie udostępnił jeszcze metody płatności.</h1>
-    <Link to={returnHref} onClick={handleReturn}>Wróć do oferty</Link>
-  </section>;
-
   const subtotal = (Number(item.price) * quantity).toLocaleString('pl-PL') + ' zł';
   const summary = <section className="checkout-summary">
     <h2>Podsumowanie zamówienia</h2>
@@ -191,7 +186,7 @@ function OrderForm({ itemId }) {
       {shippingMethod === 'courier' && formData.address && <div><dt>Adres dostawy</dt><dd>{[formData.address, [formData.postal, formData.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')}</dd></div>}
       {shippingMethod === 'paczkomat' && formData.paczkomatId && <div><dt>Numer paczkomatu</dt><dd>{formData.paczkomatId}</dd></div>}
       <div><dt>Koszt dostawy</dt><dd>{shippingMethod === 'pickup' ? 'Bezpłatnie' : 'Sprzedawca poda przy akceptacji'}</dd></div>
-      <div><dt>Metoda płatności</dt><dd>{selectedMethod.label}</dd></div>
+      <div><dt>Metoda płatności</dt><dd>{paymentLabel}</dd></div>
     </dl>
   </section>;
 
@@ -420,6 +415,7 @@ function OrderForm({ itemId }) {
           Metoda płatności
         </h2>
         <div className="space-y-2">
+          {!selectedMethod && <p className="text-sm">Możesz złożyć zamówienie teraz. Po akceptacji sprzedawca przekaże Ci numer do BLIK lub konto do przelewu.</p>}
           {availableMethods.map(method => {
             const Icon = method.icon;
             return (

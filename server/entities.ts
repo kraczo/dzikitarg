@@ -29,8 +29,20 @@ function portfolioDesign(input: unknown) {
   return result.data;
 }
 
+export const saleOrders = {
+  where: { status: { not: 'CANCELLED' as const } },
+  select: { status: true, paymentStatus: true },
+};
+
+export function saleStage(item: { status: string; orders?: { status: string; paymentStatus: string }[] }) {
+  if (item.status !== 'SOLD' || !item.orders?.length) return null;
+  if (item.orders.some(order => order.status === 'PENDING')) return 'reserved';
+  if (item.orders.some(order => order.paymentStatus === 'PENDING')) return 'awaiting_payment';
+  return item.orders.every(order => order.paymentStatus === 'PAID') ? 'paid' : null;
+}
+
 export function serializeItem(row: any) {
-  return { id: publicId(row), created_date: date(row.createdAt), updated_date: date(row.updatedAt), available_payment_methods: availablePaymentMethods(row.seller ?? {}), workshop: row.workshop, created_by: row.seller?.email, title: row.title, description: row.description, price: num(row.price), category: row.category, subcategory: row.subcategory, tags: row.tags, era: row.era, style: row.style, condition: row.condition, status: lower(row.status), images: row.images, negotiable: row.negotiable, type: lower(row.type), promoted: row.promoted, featured: row.featured, city: row.city, province: row.province, lat: num(row.lat), lng: num(row.lng), ai_used: row.aiUsed, quantity: row.quantity };
+  return { id: publicId(row), created_date: date(row.createdAt), updated_date: date(row.updatedAt), sale_stage: saleStage(row), available_payment_methods: availablePaymentMethods(row.seller ?? {}), workshop: row.workshop, created_by: row.seller?.email, title: row.title, description: row.description, price: num(row.price), category: row.category, subcategory: row.subcategory, tags: row.tags, era: row.era, style: row.style, condition: row.condition, status: lower(row.status), images: row.images, negotiable: row.negotiable, type: lower(row.type), promoted: row.promoted, featured: row.featured, city: row.city, province: row.province, lat: num(row.lat), lng: num(row.lng), ai_used: row.aiUsed, quantity: row.quantity };
 }
 
 function serialize(name: EntityName, row: any): Record<string, any> {
@@ -57,7 +69,7 @@ function serialize(name: EntityName, row: any): Record<string, any> {
 async function findPublic(name: EntityName) {
   switch (name) {
     case 'User': return prisma.user.findMany({ where: { status: 'ACTIVE' } });
-    case 'Item': return prisma.item.findMany({ where: { status: { not: 'ARCHIVED' } }, include: { seller: true } });
+    case 'Item': return prisma.item.findMany({ where: { status: { not: 'ARCHIVED' } }, include: { seller: true, orders: saleOrders } });
     case 'Auction': return prisma.auction.findMany({ include: { item: true } });
     case 'Bid': return prisma.bid.findMany({ include: { auction: true, item: true, bidder: true } });
     case 'LiveAuction': return prisma.liveAuction.findMany({ include: { currentItem: true } });
@@ -113,7 +125,9 @@ async function reserveOrder(itemId: string, buyer: any | null, input: any, guest
     if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) throw Object.assign(new Error('invalid_quantity'), { statusCode: 400 });
     if (item.quantity < quantity) throw Object.assign(new Error('item_unavailable'), { statusCode: 409 });
     const shippingMethod = ['courier', 'pickup'].includes(input.shipping_method) ? input.shipping_method.toUpperCase() : 'PACZKOMAT';
-    if (!availablePaymentMethods(item.seller).includes(input.payment_method)) throw new OrderFlowError(409, 'payment_method_unavailable');
+    const methods = availablePaymentMethods(item.seller);
+    const allowed = methods.length ? methods : ['arrange'];
+    if (!allowed.includes(input.payment_method)) throw new OrderFlowError(409, 'payment_method_unavailable');
     const amount = item.price.times(quantity);
     const reserved = await tx.item.updateMany({ where: { id: item.id, status: 'AVAILABLE', quantity: { gte: quantity } }, data: { quantity: { decrement: quantity }, ...(item.quantity === quantity ? { status: 'SOLD' } : {}) } });
     if (reserved.count !== 1) throw Object.assign(new Error('item_unavailable'), { statusCode: 409 });
@@ -202,7 +216,7 @@ export async function registerEntityRoutes(app: FastifyInstance) {
     const parsed = z.object({
       item_id: z.string().min(1), buyer_name: z.string().trim().min(2).max(160),
       buyer_email: z.string().trim().email().max(320), buyer_phone: z.string().trim().min(6).max(50),
-      quantity: z.number().int().min(1).max(100), payment_method: z.enum(['blik', 'transfer']),
+      quantity: z.number().int().min(1).max(100), payment_method: z.enum(['blik', 'transfer', 'arrange']),
       shipping_method: z.enum(['paczkomat', 'courier', 'pickup']),
       shipping_address: z.string().max(300).optional(), shipping_city: z.string().max(120).optional(),
       shipping_postal: z.string().max(30).optional(), paczkomat_id: z.string().max(80).optional(),

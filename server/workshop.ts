@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { prisma } from './db.js';
 import { currentUser } from './auth.js';
-import { serializeItem } from './entities.js';
+import { saleOrders, saleStage, serializeItem } from './entities.js';
 
 import { templateFields, hasTime, named, fail, parse } from './workshopFields.js';
 
@@ -15,10 +15,10 @@ async function account(req: FastifyRequest) {
 const listItems = {
   where: { item: { status: { not: 'ARCHIVED' as const } } },
   orderBy: [{ addedAt: 'asc' as const }, { itemId: 'asc' as const }],
-  include: { item: true },
+  include: { item: { include: { orders: saleOrders } } },
 };
 function card(row: any) {
-  return { id: row.legacyId ?? row.id, title: row.title, images: row.images.slice(0,1), price: Number(row.price), status: row.status.toLowerCase(), workshop: row.workshop };
+  return { id: row.legacyId ?? row.id, title: row.title, images: row.images.slice(0,1), price: Number(row.price), status: row.status.toLowerCase(), sale_stage: saleStage(row), workshop: row.workshop };
 }
 
 export function registerWorkshopRoutes(app: FastifyInstance) {
@@ -44,7 +44,7 @@ export function registerWorkshopRoutes(app: FastifyInstance) {
   });
   app.get('/api/workshop/saved', async req => {
     const rows = await prisma.favorite.findMany({where:{userId:await account(req),item:{status:{not:'ARCHIVED'}}},
-      orderBy:{createdAt:'desc'},include:{item:true}});
+      orderBy:{createdAt:'desc'},include:{item:{include:{orders:saleOrders}}}});
     return rows.map(row=>card(row.item));
   });
   app.get('/api/workshop/lists', async req => {

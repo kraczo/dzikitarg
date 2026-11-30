@@ -233,7 +233,7 @@ export default function EditProfile() {
         {/* Payment info */}
         <div className="space-y-4">
           <h2 id="dane-do-platnosci" ref={paymentHeading} tabIndex={-1} className="scroll-mt-24 text-sm font-semibold text-[#c4a77d] uppercase tracking-wider">Dane do płatności</h2>
-          <p className="text-xs text-[#8b8580] -mt-2">Uzupełnij numer telefonu do BLIK lub konto bankowe, aby umożliwić zakup. Kupujący zobaczy tylko uzupełnione metody.</p>
+          <p className="text-xs text-[#8b8580] -mt-2">Zapisane dane możesz wykorzystać przy kolejnych zamówieniach. Możesz też podać je osobno przy akceptacji zamówienia.</p>
 
           <div>
             <Label htmlFor="blik-number" className="text-[#8b8580]">Numer telefonu do BLIK</Label>
