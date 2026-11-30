@@ -100,6 +100,7 @@ const AuthenticatedApp = () => {
       <Route path="/register" element={standalone('Register', <Register />)} />
       <Route path="/forgot-password" element={standalone('ForgotPassword', <ForgotPassword />)} />
       <Route path="/reset-password" element={standalone('ResetPassword', <ResetPassword />)} />
+      <Route path="/ResetPassword" element={standalone('ResetPassword', <ResetPassword />)} />
       <Route path="/" element={
         <LayoutWrapper currentPageName={mainPageKey}>
           <MainPage />

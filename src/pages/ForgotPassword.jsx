@@ -11,18 +11,20 @@ export default function ForgotPassword() {
   const [searchParams] = useSearchParams();
   const [email, setEmail] = useState(searchParams.get("email") || "");
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [sent, setSent] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setFailed(false);
     try {
       await base44.auth.resetPasswordRequest(email);
+      setSent(true);
     } catch {
-      // Always show success regardless
+      setFailed(true);
     } finally {
       setLoading(false);
-      setSent(true);
     }
   };
 
@@ -43,6 +45,7 @@ export default function ForgotPassword() {
         </p>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
+          {failed && <p role="alert" className="text-sm text-destructive">Nie udało się wysłać prośby o nowe hasło. Spróbuj ponownie za chwilę.</p>}
           <div className="space-y-2">
             <Label htmlFor="email">Adres e-mail</Label>
             <div className="relative">

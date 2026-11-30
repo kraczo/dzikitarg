@@ -1,3 +1,4 @@
+import LegacyAccountNotice from '@/components/LegacyAccountNotice';
 import BrandLogo from '@/components/BrandLogo';
 import { InspirationMembership } from '../item/InspirationMembership';
 import { ListableTile } from '../item/ProductListPicker';
@@ -174,7 +175,9 @@ export default function Storefront({items,loading,failed,retry,user,favorites,fa
   const title=collection?.name || resultLabel(query, section, category?.name) || 'Odkrywaj rękodzieło';
   return <InspirationMembership user={user}><div className="workshop">
     <StorefrontHeader onOpenBrowseLink={landing ? openHomeLink : undefined} homeUrl={fromHome ? homeUrl : undefined} homeState={fromHome ? state : undefined} user={user} query={query} searchInputRef={searchInput} onSearch={submitSearch} onPick={(kategoria,typ,anchor)=>search(typ?{kategoria,typ}:{kategoria},anchor)}/>
-    <main>{landing && <section className="cover-photo"><div className="frame"><div className="cover-copy"><small>Polskie rękodzieło</small><h1>Znajdź coś<br/><em>swojego.</em></h1><p>Wyjątkowe przedmioty od niezależnych twórców.</p><a className="browse" href="#produkty">Odkryj rękodzieło <ArrowRight size={17}/></a></div></div></section>}
+    <main>
+    {landing && !user && <div className="frame py-3"><LegacyAccountNotice /></div>}
+    {landing && <section className="cover-photo"><div className="frame"><div className="cover-copy"><small>Polskie rękodzieło</small><h1>Znajdź coś<br/><em>swojego.</em></h1><p>Wyjątkowe przedmioty od niezależnych twórców.</p><a className="browse" href="#produkty">Odkryj rękodzieło <ArrowRight size={17}/></a></div></div></section>}
     <section className="frame listing" id="produkty">{!landing && <Link className="back" to={homeUrl} state={fromHome ? state : undefined}>← Strona główna</Link>}
     <div className="listing-head"><div><small>Od niezależnych twórców</small><h2>{title}</h2></div>
     <div className="browse-filters"><label><span>Realizacja</span><select aria-label="Filtruj według realizacji" value={fulfillment} onChange={e=>updateList(sort,defaultLimit,e.target.value)}><option value="">Wszystkie</option><option value="ready">Gotowe do wysyłki</option><option value="made">Na zamówienie</option></select></label>

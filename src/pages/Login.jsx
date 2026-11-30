@@ -1,3 +1,4 @@
+import LegacyAccountNotice from '@/components/LegacyAccountNotice';
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -36,7 +37,7 @@ export default function Login() {
     } catch (err) {
       if (err.message === "password_reset_required") {
         setRequiresReset(true);
-        setError("To konto zostało przeniesione ze poprzedniej wersji serwisu. Ze względów bezpieczeństwa ustaw nowe hasło.");
+        setError("To konto zostało przeniesione z zreki.pl. Ustaw nowe hasło, aby się zalogować.");
       } else {
         setError(err.message === "invalid_credentials" ? "Nieprawidłowy e-mail lub hasło." : (err.message || "Nie udało się zalogować."));
       }
@@ -63,11 +64,7 @@ export default function Login() {
         </>
       }
     >
-      <div className="mb-5 rounded-xl border border-[#c4a77d]/40 bg-[#c4a77d]/10 p-3 text-sm text-foreground">
-        <p className="font-semibold text-[#c4a77d]">Masz konto ze poprzedniej wersji serwisu?</p>
-        <p className="mt-1 text-xs text-muted-foreground">Stare hasło nie zostało przeniesione. Ustaw nowe hasło, korzystając z opcji resetowania.</p>
-        <Link to="/forgot-password" className="mt-2 inline-block text-xs font-semibold text-primary hover:underline">Ustaw nowe hasło →</Link>
-      </div>
+      <div className="mb-5"><LegacyAccountNotice email={email.trim()} /></div>
       <Button
         variant="outline"
         className="w-full h-12 text-sm font-medium mb-6"
