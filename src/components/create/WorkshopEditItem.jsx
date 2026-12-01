@@ -29,7 +29,10 @@ function Editor({ item, auction, session, account }) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const [original] = useState(() => ({ fields: initialFields(item), images: item.images || [] }));
-  const [data, setData] = useState(() => ({ ...original.fields, ...session.restored }));
+  const [data, setData] = useState(() => {
+    const fields = { ...original.fields, ...session.restored };
+    return fields.category ? { ...fields, ...categoryFields(fields) } : fields;
+  });
   const [images, setImages] = useState(session.restored?.images ?? original.images);
   const [uploading, setUploading] = useState(false);
   const categories = categoriesWithOriginal(original.fields.category);

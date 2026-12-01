@@ -1,3 +1,4 @@
+import { matchesListingCategory } from '../../server/listingCategories';
 import { prototypeSite as isPrototype } from '@/lib/productPath';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 
@@ -130,14 +131,8 @@ export default function Home() {
     ).filter(isHandmadeOrArt);
 
     return base.filter(item => {
-      if (!searchQuery && selectedCategory) {
-        const isMainCategory = !selectedCategory.includes('_');
-        if (isMainCategory) {
-          if (item.category !== selectedCategory && !item.subcategory?.startsWith(selectedCategory + '_')) return false;
-        } else {
-          if (item.subcategory !== selectedCategory && !item.subcategory?.startsWith(selectedCategory + '_')) return false;
-        }
-      }
+      if (!searchQuery && selectedCategory && !matchesListingCategory(item, selectedCategory)) return false;
+
       if (searchQuery) {
         const words = searchQuery.toLowerCase().trim().split(/\s+/);
         const matchesTitle = words.every(w => item.title.toLowerCase().includes(w));

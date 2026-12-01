@@ -1,3 +1,4 @@
+import { listingCategories, matchesListingCategory } from '../../server/listingCategories';
 import { prototypeSite } from '@/lib/productPath';
 import React, { useState, useMemo } from 'react';
 import { CITY_COORDS, haversineDistance } from '@/lib/cityCoords';
@@ -14,22 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import ItemCard from '../components/home/ItemCard';
 import { useSeoMeta } from '@/lib/useSeoMeta';
 
-const categories = [
-  { id: 'all', label: 'Wszystkie' },
-  { id: 'handmade_ceramics', label: 'Ceramika' },
-  { id: 'handmade_wood', label: 'Wyroby z drewna' },
-  { id: 'handmade_lighting', label: 'Oświetlenie' },
-  { id: 'handmade_paintings', label: 'Dekoracje ścienne' },
-  { id: 'handmade_jewelry', label: 'Biżuteria' },
-  { id: 'handmade_fashion', label: 'Moda' },
-  { id: 'handmade_other', label: 'Pozostałe' },
-  { id: 'art_paintings_painting', label: 'Malarstwo' },
-  { id: 'art_paintings_photography', label: 'Fotografia' },
-  { id: 'art_paintings_graphics', label: 'Grafika' },
-  { id: 'art_paintings_sculpture', label: 'Rzeźba' },
-  { id: 'art_paintings_print', label: 'Druk' },
-  { id: 'art_paintings_poster', label: 'Druk' },
-];
+const categories = [{ id: 'all', label: 'Wszystkie' }, ...listingCategories];
 
 const conditions = [
   { id: 'all', label: 'Każdy stan' },
@@ -118,7 +104,7 @@ export default function SearchPage() {
           }
         }
       }
-      if (filters.category !== 'all' && item.subcategory !== filters.category) return false;
+      if (filters.category !== 'all' && !matchesListingCategory(item, filters.category)) return false;
       if (filters.condition !== 'all' && item.condition !== filters.condition) return false;
       if (item.price < filters.priceRange[0] || item.price > filters.priceRange[1]) return false;
       if (filters.status !== 'all' && item.status !== filters.status) return false;

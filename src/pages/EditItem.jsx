@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { conditions, mainCategories } from '@/components/create/offerFields';
+import { categoryFields, conditions, mainCategories } from '@/components/create/offerFields';
 import { prototypeSite } from '@/lib/productPath';
 import WorkshopEditItem from '@/components/create/WorkshopEditItem';
 
@@ -45,17 +45,11 @@ function LegacyEditItem() {
 
   useEffect(() => {
     if (item) {
-      const sub = item.subcategory || '';
-      const mainCat = mainCategories.find(c => c.id === sub) ||
-        mainCategories.find(c => c.subcategories.some(s => s.id === sub));
-      const formCategory = mainCat ? mainCat.id : '';
-      const formSubcategory = mainCat && mainCat.id !== sub ? sub : '';
       setFormData({
         title: item.title || '',
         description: item.description || '',
         price: item.price?.toString() || '',
-        category: formCategory,
-        subcategory: formSubcategory,
+        ...categoryFields(item),
         condition: item.condition || '',
         negotiable: item.negotiable ?? true,
       });
@@ -80,12 +74,15 @@ function LegacyEditItem() {
 
   const updateItem = useMutation({
     mutationFn: async () => {
+      const original = categoryFields(item);
       await base44.entities.Item.update(itemId, {
         title: formData.title,
         description: formData.description,
         price: parseFloat(formData.price),
-        category: mainCategories.find(c => c.id === formData.category)?.parent || 'handmade',
-        subcategory: formData.subcategory || formData.category || undefined,
+        ...(formData.category === original.category && formData.subcategory === original.subcategory ? {} : {
+          category: mainCategories.find(c => c.id === formData.category)?.parent || 'handmade',
+          subcategory: formData.subcategory || formData.category || undefined,
+        }),
         condition: formData.condition,
         negotiable: formData.negotiable,
         images,

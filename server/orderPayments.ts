@@ -1,3 +1,4 @@
+import { inpostNumber, sendTrackingEmail, trackingLinks } from './shipmentTracking.js';
 import { Prisma } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import { z } from 'zod';
@@ -112,7 +113,8 @@ const actions = z.union([
   z.object({ status: z.literal('confirmed'), shipping_cost: shippingPrice, payment: confirmationDetails.optional() }).strict(),
   z.object({ payment_status: z.literal('paid') }).strict(),
   z.object({ resend_payment_email: z.literal(true) }).strict(),
-  z.object({ status: z.enum(['cancelled', 'shipped', 'delivered']).optional(), tracking_number: z.string().nullable().optional() }).strict()
+  z.object({ status: z.literal('shipped'), tracking_numbers: z.array(z.string().trim().regex(inpostNumber)).min(1).max(100) }).strict(),
+  z.object({ status: z.enum(['cancelled', 'shipped', 'delivered']).optional(), tracking_number: z.string().max(80).nullable().optional() }).strict()
     .refine(input => input.status || 'tracking_number' in input),
 ]);
 
@@ -148,7 +150,7 @@ export async function updateOrder(id: string, actor: { id: string; role: string 
     if (row.status === 'PENDING' || row.status === 'CANCELLED' || row.paymentMethod === 'arrange') throw conflict();
     if (row.paymentStatus === 'PAID') return row;
     const changed = await prisma.order.updateMany({ where: { id: row.id, status: { in: ['CONFIRMED', 'SHIPPED', 'DELIVERED'] }, paymentStatus: 'PENDING' },
-      data: { paymentStatus: 'PAID' } });
+      data: { paymentStatus: 'PAID', paymentConfirmedAt: new Date() } });
     if (!changed.count) throw conflict();
     return prisma.order.findUniqueOrThrow({ where: { id: row.id }, include: orderDetails });
   }
@@ -158,9 +160,48 @@ export async function updateOrder(id: string, actor: { id: string; role: string 
   if (next && next !== 'CANCELLED' && (row.status === 'PENDING' || row.status === 'CANCELLED')) throw conflict();
   if ((next === 'SHIPPED' || next === 'DELIVERED') && row.paymentStatus !== 'PAID') throw conflict();
   if (next === 'CANCELLED' && (row.paymentStatus === 'PAID' || row.status === 'SHIPPED' || row.status === 'DELIVERED')) throw conflict();
+  // Older clients may save a single number separately before marking the order shipped.
+  if (!next && 'tracking_number' in action) {
+    if (row.status !== 'CONFIRMED' || row.shippingMethod === 'PICKUP') throw conflict();
+    if (action.tracking_number && (row.shippingSize || row.shippingMethod === 'PACZKOMAT') && !inpostNumber.test(action.tracking_number)) {
+      throw new OrderFlowError(400, 'invalid_tracking_numbers');
+    }
+    const saved = await prisma.order.updateMany({ where: { id: row.id, status: 'CONFIRMED', trackingNumber: row.trackingNumber },
+      data: { trackingNumber: action.tracking_number } });
+    if (!saved.count) throw conflict();
+    return prisma.order.findUniqueOrThrow({ where: { id: row.id }, include: orderDetails });
+  }
+  const supplied = 'tracking_number' in action ? action.tracking_number : undefined;
+  const numbers = 'tracking_numbers' in action ? action.tracking_numbers :
+    next === 'SHIPPED' && supplied === undefined ? trackingLinks(row).map(link => link.number) :
+    supplied && inpostNumber.test(supplied) ? [supplied] : [];
+  if (numbers.length) {
+    if (row.shippingMethod === 'PICKUP' || row.paymentStatus !== 'PAID' ||
+        !['CONFIRMED', 'SHIPPED'].includes(row.status) || (next && next !== 'SHIPPED')) throw conflict();
+    if (new Set(numbers).size !== numbers.length || numbers.length > Math.max(1, row.quantity)) {
+      throw new OrderFlowError(400, 'invalid_tracking_numbers');
+    }
+    const existing = trackingLinks(row).map(link => link.number);
+    if (row.status === 'SHIPPED' && existing.length) {
+      if (existing.join(',') !== numbers.join(',')) throw conflict();
+      return row;
+    }
+    const changed = await prisma.order.updateMany({
+      where: { id: row.id, status: row.status, paymentStatus: 'PAID', trackingNumber: row.trackingNumber },
+      data: { status: 'SHIPPED', trackingNumber: numbers[0], additionalTrackingNumbers: numbers.slice(1), trackingEmailDueAt: new Date() },
+    });
+    if (!changed.count) throw conflict();
+    await sendTrackingEmail(row.id, log);
+    return prisma.order.findUniqueOrThrow({ where: { id: row.id }, include: orderDetails });
+  }
+  if (next === 'SHIPPED' && (row.status !== 'CONFIRMED' || row.shippingMethod === 'PICKUP' ||
+      row.shippingSize || row.shippingMethod === 'PACZKOMAT')) throw new OrderFlowError(400, 'tracking_numbers_required');
+  if ('tracking_number' in action && (row.shippingSize || row.shippingMethod !== 'COURIER' || trackingLinks(row).length)) {
+    throw new OrderFlowError(400, 'invalid_tracking_numbers');
+  }
   const updated = await prisma.$transaction(async tx => {
     const changed = await tx.order.updateMany({ where: { id: row.id, status: row.status, paymentStatus: row.paymentStatus },
-      data: { status: next, trackingNumber: action.tracking_number } });
+      data: { status: next, trackingNumber: 'tracking_number' in action ? action.tracking_number : undefined } });
     if (!changed.count) throw conflict();
     if (next === 'CANCELLED' && row.status !== next) {
       await tx.item.update({ where: { id: row.itemId }, data: { quantity: { increment: row.quantity }, status: 'AVAILABLE' } });

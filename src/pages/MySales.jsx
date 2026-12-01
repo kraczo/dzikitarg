@@ -1,3 +1,4 @@
+import { ShipmentForm, TrackingLinks } from '@/components/profile/ShipmentTracking';
 import OrderPaymentDetails from '@/components/profile/OrderPaymentDetails';
 import { confirmedOrderLabel } from '@/lib/saleStatus';
 import PaymentDetailsNotice from '@/components/profile/PaymentDetailsNotice';
@@ -11,6 +12,53 @@ import { Button } from '@/components/ui/button';
 import ReviewModal from '@/components/review/ReviewModal';
 
 const formatPrice = value => Number(value).toLocaleString('pl-PL', { style: 'currency', currency: 'PLN' });
+
+function CopyContact({ value, label }) {
+  const [message, setMessage] = useState('');
+  if (!value) return null;
+  return <button type="button" className="text-xs underline" aria-label={`Kopiuj ${label}`}
+    onBlur={() => setMessage('')} onClick={async () => {
+      try { await navigator.clipboard.writeText(value); setMessage('Skopiowano'); }
+      catch { setMessage('Zaznacz i skopiuj ręcznie'); }
+    }}><span aria-live="polite">{message || 'Kopiuj'}</span></button>;
+}
+
+function DeliveryAddress({ order }) {
+  if (order.shipping_method === 'paczkomat') {
+    return <p className="text-sm text-[#f5f0e8]">
+      <strong>{order.paczkomat_id}</strong>
+      <span className="block">{order.pickup_point_address || 'Adres punktu nie został zapisany przy zakupie. Sprawdź kod punktu przed nadaniem.'}</span>
+    </p>;
+  }
+  return order.shipping_address && <p className="text-sm text-[#f5f0e8]">
+    {order.shipping_address}, {order.shipping_postal} {order.shipping_city}
+  </p>;
+}
+
+function InpostLabel({ order }) {
+  if (order.status !== 'confirmed' || order.payment_status !== 'paid') return null;
+  const locker = order.shipping_method === 'paczkomat';
+  if (!locker && !(order.shipping_method === 'courier' && order.shipping_size)) return null;
+
+  const mini = order.shipping_size === 'XS';
+  const large = order.shipping_size === 'D';
+  const url = new URL(mini ? 'https://inpost.pl/aplikacja-mobilna' : large ? 'https://manager.paczkomaty.pl/' : 'https://inpost.pl/SzybkieNadania/pl');
+  if (locker && order.paczkomat_id && !mini && !large) url.searchParams.set('point', order.paczkomat_id);
+
+  return <div className="space-y-2">
+    <Button asChild><a href={url.href} target="_blank" rel="noopener noreferrer">
+      {mini ? 'Nadaj paczkę Mini w InPost Mobile' : 'Wygeneruj etykietę InPost'}
+    </a></Button>
+    <p className="text-sm text-[#c4bcb3]">
+      {mini ? 'Gabaryt XS nadasz z kodem w aplikacji InPost Mobile.' :
+        large ? 'Gabaryt D nadasz w Managerze Paczek. Po opłaceniu pobierz etykietę.' :
+        locker ? 'Sprawdź punkt odbiorcy, wybierz gabaryt i uzupełnij dane w InPost. Po opłaceniu pobierz etykietę.' :
+        'W InPost wybierz dostawę do domu lub firmy i gabaryt paczki. Po opłaceniu pobierz etykietę.'}
+      {' '}Za nadanie płacisz jako sprzedawca.
+      {order.quantity > 1 && ` Liczba paczek w zamówieniu: ${order.quantity}. Każdą nadaj osobno.`}
+    </p>
+  </div>;
+}
 
 function PendingOrderCard({ order, item, seller, onConfirm, onReject, isLoading }) {
   const pickup = order.shipping_method === 'pickup';
@@ -71,10 +119,11 @@ function PendingOrderCard({ order, item, seller, onConfirm, onReject, isLoading 
             ) : (
               <span className="text-sm text-[#6b6560]">Brak numeru</span>
             )}
+            <CopyContact value={order.buyer_phone} label="telefon" />
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[#c4a77d] text-sm">✉</span>
-            <span className="text-sm text-[#f5f0e8]">{order.buyer_email}</span>
+            <span className="text-sm text-[#f5f0e8]">{order.buyer_email}</span> <CopyContact value={order.buyer_email} label="e-mail" />
           </div>
           {order.payment_method && (
             <div className="flex items-center gap-2">
@@ -90,10 +139,7 @@ function PendingOrderCard({ order, item, seller, onConfirm, onReject, isLoading 
             <Package className="w-4 h-4 text-[#c4a77d] flex-shrink-0 mt-0.5" />
             <div>
               <p className="text-sm text-[#f5f0e8]">{shippingLabel}</p>
-              {order.paczkomat_id && <p className="text-xs text-[#8b8580]">Paczkomat: {order.paczkomat_id}</p>}
-              {order.shipping_address && (
-                <p className="text-xs text-[#8b8580]">{order.shipping_address}, {order.shipping_postal} {order.shipping_city}</p>
-              )}
+              <DeliveryAddress order={order} />
             </div>
           </div>
         </div>
@@ -169,7 +215,7 @@ export default function MySales() {
   });
 
   async function refreshOrders() {
-    await Promise.all(['pendingOrders', 'allSellerOrders', 'pendingOrdersForProfile', 'orders', 'myListings', 'item', 'items', 'orderItems', 'soldItems']
+    await Promise.all(['pendingOrders', 'allSellerOrders', 'readyToShip', 'pendingOrdersForProfile', 'orders', 'myListings', 'item', 'items', 'orderItems', 'soldItems']
       .map(key => queryClient.invalidateQueries({ queryKey: [key] })));
   }
 
@@ -194,6 +240,17 @@ export default function MySales() {
     refetchOnMount: true,
   });
 
+  const { data: readyToShip = [] } = useQuery({
+    queryKey: ['readyToShip', user?.email],
+    queryFn: async () => {
+      const orders = await base44.entities.Order.filter({ seller_email: user.email, status: 'confirmed',
+        payment_status: 'paid', shipping_method: { $ne: 'pickup' } }, 'created_date', 1000);
+      return orders.sort((a, b) => (a.payment_confirmed_at || a.created_date).localeCompare(b.payment_confirmed_at || b.created_date));
+    },
+    enabled: !!user,
+  });
+  const visibleOrders = activeTab === 'ready' ? readyToShip : allSellerOrders;
+
   const { data: mySellerReviews = [] } = useQuery({
     queryKey: ['mySellerReviews', user?.email],
     queryFn: () => base44.entities.UserReview.filter({ reviewer_email: user.email, role: 'seller_reviews_buyer' }),
@@ -216,7 +273,11 @@ export default function MySales() {
       <div className="px-4 py-4">
         <PaymentDetailsNotice user={user} listings={myListings} />
         {/* Tabs */}
-        <div className="flex gap-2 mb-4">
+        <div className="flex flex-wrap gap-2 mb-4">
+          <button onClick={() => setActiveTab('ready')} aria-pressed={activeTab === 'ready'}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium ${activeTab === 'ready' ? 'bg-[#5a6650] text-white' : 'bg-[#2d2a26] text-[#c4bcb3]'}`}>
+            <Package className="w-4 h-4" /> Do wysłania ({readyToShip.length})
+          </button>
           <button
             onClick={() => setActiveTab('pending')}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all relative ${
@@ -278,14 +339,14 @@ export default function MySales() {
         )}
 
         {/* Sold items - last transactions */}
-        {activeTab === 'sold' && (
+        {activeTab !== 'pending' && (
           <div className="space-y-3">
-            {allSellerOrders.length === 0 && (
+            {visibleOrders.length === 0 && (
               <div className="text-center py-12 bg-[#2d2a26] rounded-xl">
-                <p className="text-[#8b8580]">Brak transakcji sprzedaży</p>
+                <p className="text-[#8b8580]">{activeTab === 'ready' ? 'Brak opłaconych zamówień do wysłania' : 'Brak transakcji sprzedaży'}</p>
               </div>
             )}
-            {allSellerOrders.map(order => {
+            {visibleOrders.map(order => {
               const item = getItem(order.item_id);
               const alreadyReviewed = reviewedOrderIds.has(order.id);
               const shippingLabel = {
@@ -333,11 +394,12 @@ export default function MySales() {
                       <div className="flex items-center gap-2">
                         <Phone className="w-4 h-4 text-[#c4a77d] flex-shrink-0" />
                         <a href={`tel:${order.buyer_phone}`} className="text-sm text-[#f5f0e8] font-semibold">{order.buyer_phone}</a>
+                        <CopyContact value={order.buyer_phone} label="telefon" />
                       </div>
                     )}
                     <div className="flex items-center gap-2">
                       <span className="text-[#c4a77d] text-sm">✉</span>
-                      <span className="text-sm text-[#f5f0e8]">{order.buyer_email}</span>
+                      <span className="text-sm text-[#f5f0e8]">{order.buyer_email}</span> <CopyContact value={order.buyer_email} label="e-mail" />
                     </div>
                     {order.payment_method && (
                       <div className="flex items-center gap-2">
@@ -351,10 +413,7 @@ export default function MySales() {
                       <Package className="w-4 h-4 text-[#c4a77d] flex-shrink-0 mt-0.5" />
                       <div>
                         <p className="text-sm text-[#f5f0e8]">{shippingLabel}</p>
-                        {order.paczkomat_id && <p className="text-xs text-[#8b8580]">Paczkomat: {order.paczkomat_id}</p>}
-                        {order.shipping_address && (
-                          <p className="text-xs text-[#8b8580]">{order.shipping_address}, {order.shipping_postal} {order.shipping_city}</p>
-                        )}
+                        <DeliveryAddress order={order} />
                       </div>
                     </div>
                   </div>
@@ -373,16 +432,22 @@ export default function MySales() {
                     onClick={() => changeOrder.mutate({ id: order.id, changes: { payment_status: 'paid' } })}>
                     Potwierdź otrzymanie wpłaty · {formatPrice(order.total_amount)}
                   </Button>}
-                  {order.payment_status === 'paid' && <p role="status">Wpłata potwierdzona</p>}
+                  {order.payment_status === 'paid' && <p role="status">Wpłata potwierdzona{order.payment_confirmed_at && ' · ' + new Date(order.payment_confirmed_at).toLocaleDateString('pl-PL')}</p>}
+                  <InpostLabel order={order} />
 
                   {order.status === 'confirmed' && order.payment_status === 'pending' && <Button variant="outline" disabled={changeOrder.isPending}
                     onClick={() => { if (window.confirm('Anulować nieopłacone zamówienie i zwolnić przedmiot?')) changeOrder.mutate({id:order.id,changes:{status:'cancelled'}}); }}>
                     Anuluj nieopłacone zamówienie
                   </Button>}
-                  {order.status === 'confirmed' && order.payment_status === 'paid' && <Button disabled={changeOrder.isPending}
-                    onClick={()=>changeOrder.mutate({id:order.id,changes:{status:order.shipping_method === 'pickup' ? 'delivered' : 'shipped'}})}>
-                    {order.shipping_method === 'pickup' ? 'Potwierdź wydanie przedmiotu' : 'Oznacz jako wysłane'}
-                  </Button>}
+                  {order.payment_status === 'paid' && order.shipping_method !== 'pickup' &&
+                    (order.status === 'confirmed' || (order.status === 'shipped' && !order.tracking_number)) &&
+                    <ShipmentForm order={order} busy={changeOrder.isPending} onSave={changes => changeOrder.mutate({ id: order.id, changes })} />}
+                  <TrackingLinks order={order} />
+                  {order.tracking_email_pending && <p role="status">E-mail ze śledzeniem czeka na wysłanie. Wysyłkę ponowimy automatycznie.</p>}
+                  {order.status === 'confirmed' && order.payment_status === 'paid' && order.shipping_method === 'pickup' &&
+                    <Button disabled={changeOrder.isPending} onClick={() => changeOrder.mutate({ id: order.id, changes: { status: 'delivered' } })}>
+                      Potwierdź wydanie przedmiotu
+                    </Button>}
 
                   {/* Review */}
                   {alreadyReviewed ? (

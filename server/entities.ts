@@ -1,3 +1,4 @@
+import { registerTrackingRetries, trackingLinks } from './shipmentTracking.js';
 import { effectiveSize, tariffs } from './shipping.js';
 import { availablePaymentMethods, deliverGuestInstructions, orderDetails, recordCheckoutInstructions, receiptInstructions, OrderFlowError, updateOrder } from './orderPayments.js';
 import { workshopDetails } from './workshopFields.js';
@@ -56,7 +57,7 @@ function serialize(name: EntityName, row: any): Record<string, any> {
     case 'LiveAuction': return { ...base, title: row.title, description: row.description, thumbnail: row.thumbnail, scheduled_time: date(row.scheduledTime), status: lower(row.status), stream_url: row.streamUrl, viewer_count: row.viewerCount, current_item_id: row.currentItem?.legacyId ?? row.currentItemId, items: row.itemIds };
     case 'ChatMessage': return { ...base, live_auction_id: publicId(row.liveAuction), sender_name: row.senderName, sender_email: row.sender?.email ?? row.senderEmail, message: row.message, type: lower(row.type) };
     case 'Message': return { ...base, item_id: publicId(row.item), sender_email: row.sender?.email, receiver_email: row.receiver?.email, message: row.message, image_url: row.imageUrl, file_url: row.fileUrl, file_name: row.fileName, proposed_price: num(row.proposedPrice), type: lower(row.type), read: Boolean(row.readAt) };
-    case 'Order': return { ...base, shipping_size: row.shippingSize, payment_email_pending: Boolean(row.guestEmail && row.paymentInstructionsCiphertext && !row.paymentEmailSentAt && row.paymentStatus === 'PENDING' && row.status === 'CONFIRMED'), item_id: publicId(row.item), buyer_email: row.buyer?.email ?? row.guestEmail, guest: !row.buyerId, seller_email: row.item?.seller?.email, buyer_name: row.buyerName, buyer_phone: row.buyerPhone, quantity: row.quantity, amount: num(row.amount), shipping_cost: num(row.shippingCost), total_amount: num(row.totalAmount), payment_method: row.paymentMethod, payment_status: lower(row.paymentStatus), status: lower(row.status), shipping_method: lower(row.shippingMethod), shipping_address: row.shippingAddress, shipping_city: row.shippingCity, shipping_postal: row.shippingPostal, paczkomat_id: row.paczkomatId, tracking_number: row.trackingNumber, notes: row.notes };
+    case 'Order': return { ...base, shipping_size: row.shippingSize, payment_email_pending: Boolean(row.guestEmail && row.paymentInstructionsCiphertext && !row.paymentEmailSentAt && row.paymentStatus === 'PENDING' && row.status === 'CONFIRMED'), item_id: publicId(row.item), buyer_email: row.buyer?.email ?? row.guestEmail, guest: !row.buyerId, seller_email: row.item?.seller?.email, buyer_name: row.buyerName, buyer_phone: row.buyerPhone, quantity: row.quantity, amount: num(row.amount), shipping_cost: num(row.shippingCost), total_amount: num(row.totalAmount), payment_method: row.paymentMethod, payment_status: lower(row.paymentStatus), status: lower(row.status), shipping_method: lower(row.shippingMethod), shipping_address: row.shippingAddress, shipping_city: row.shippingCity, shipping_postal: row.shippingPostal, paczkomat_id: row.paczkomatId, pickup_point_address: row.pickupPointAddress, tracking_number: row.trackingNumber, tracking_links: trackingLinks(row), tracking_email_pending: Boolean(row.trackingEmailDueAt), payment_confirmed_at: date(row.paymentConfirmedAt), notes: row.notes };
     case 'Portfolio': return { ...base, artist_email: row.artist?.email, bio: row.bio, images: row.images, instagram: row.instagram, website: row.website, styles: row.styles, theme: row.theme, palette: row.palette };
     case 'PromoCode': return { ...base, code: row.code, description: row.description, active: row.active, uses_left: row.usesLeft, total_uses: row.totalUses };
     case 'PromotePayment': return { ...base, item_id: row.item ? publicId(row.item) : null, user_email: row.user?.email, item_title: row.itemTitle, stripe_session_id: row.stripeSessionId, amount: num(row.amount), type: lower(row.type), status: lower(row.status) };
@@ -141,6 +142,8 @@ async function placeOrder(input: any, buyer: any | null, request: FastifyRequest
     if (method.data === 'courier' && ![input.shipping_address,input.shipping_city,input.shipping_postal].every(v => typeof v === 'string' && v.trim())) throw new OrderFlowError(400, 'shipping_address_required');
     if (method.data === 'paczkomat' && !input.paczkomat_id?.trim()) throw new OrderFlowError(400, 'pickup_point_required');
     const shippingMethod = method.data.toUpperCase() as 'PACZKOMAT' | 'COURIER' | 'PICKUP';
+    const pointAddress = z.string().trim().min(1).max(400).optional().safeParse(input.pickup_point_address);
+    if (method.data === 'paczkomat' && !pointAddress.success) throw new OrderFlowError(400, 'invalid_pickup_point_address');
     const methods = availablePaymentMethods(item.seller);
     const allowed = methods.length ? methods : ['arrange'];
     if (!allowed.includes(input.payment_method)) throw new OrderFlowError(409, 'payment_method_unavailable');
@@ -150,7 +153,7 @@ async function placeOrder(input: any, buyer: any | null, request: FastifyRequest
     if (!total.times(100).equals(input.total_grosz) || total.gte('10000000000')) throw new OrderFlowError(409, 'checkout_quote_changed');
     const reserved = await tx.item.updateMany({ where: { id: item.id, status: 'AVAILABLE', quantity: { gte: quantity } }, data: { quantity: { decrement: quantity }, ...(item.quantity === quantity ? { status: 'SOLD' } : {}) } });
     if (reserved.count !== 1) throw Object.assign(new Error('item_unavailable'), { statusCode: 409 });
-    const row = await tx.order.create({ data: { checkoutKey: key.data, shippingSize: size, status: 'CONFIRMED', itemId: item.id, buyerId: buyer?.id ?? null, guestEmail: guestEmail ?? null, buyerName: input.buyer_name || buyer?.fullName, buyerPhone: input.buyer_phone || buyer?.phone, quantity, amount, shippingCost, totalAmount: total, paymentMethod: input.payment_method, shippingMethod, shippingAddress: input.shipping_address || null, shippingCity: input.shipping_city || null, shippingPostal: input.shipping_postal || null, paczkomatId: input.paczkomat_id || null, notes: input.notes || null }, include: { item: { include: { seller: true } }, buyer: true } });
+    const row = await tx.order.create({ data: { checkoutKey: key.data, shippingSize: size, status: 'CONFIRMED', itemId: item.id, buyerId: buyer?.id ?? null, guestEmail: guestEmail ?? null, buyerName: input.buyer_name || buyer?.fullName, buyerPhone: input.buyer_phone || buyer?.phone, quantity, amount, shippingCost, totalAmount: total, paymentMethod: input.payment_method, shippingMethod, shippingAddress: input.shipping_address || null, shippingCity: input.shipping_city || null, shippingPostal: input.shipping_postal || null, paczkomatId: method.data === 'paczkomat' ? input.paczkomat_id.trim() : null, pickupPointAddress: method.data === 'paczkomat' ? pointAddress.data ?? null : null, notes: input.notes || null }, include: { item: { include: { seller: true } }, buyer: true } });
     return {order: row.paymentMethod === 'arrange' ? row : await recordCheckoutInstructions(tx, row), created: true};
   }, { isolationLevel: 'Serializable' }).catch(async error => {
     if (error?.code !== 'P2034' && error?.code !== 'P2002') throw error;
@@ -254,6 +257,7 @@ async function createBid(input: any, user: any) {
 }
 
 export async function registerEntityRoutes(app: FastifyInstance) {
+  registerTrackingRetries(app);
   app.post('/api/orders/guest', { onRequest: app.csrfProtection, config: { rateLimit: { max: 3, timeWindow: '1 hour' } } }, async (request, reply) => {
     if (!process.env.SMTP_HOST || !process.env.SMTP_FROM) return reply.code(503).send({ error: 'email_unavailable' });
     const parsed = z.object({
@@ -262,7 +266,7 @@ export async function registerEntityRoutes(app: FastifyInstance) {
       checkout_key: z.string().uuid(), total_grosz: z.number().int().nonnegative(), quantity: z.number().int().min(1).max(100), payment_method: z.enum(['blik', 'transfer', 'arrange']),
       shipping_method: z.enum(['paczkomat', 'courier', 'pickup']),
       shipping_address: z.string().max(300).optional(), shipping_city: z.string().max(120).optional(),
-      shipping_postal: z.string().max(30).optional(), paczkomat_id: z.string().max(80).optional(),
+      shipping_postal: z.string().max(30).optional(), paczkomat_id: z.string().max(80).optional(), pickup_point_address: z.string().trim().max(400).optional(),
       terms_accepted: z.literal(true), website: z.string().max(0).optional(),
     }).strict().safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'invalid_guest_order' });

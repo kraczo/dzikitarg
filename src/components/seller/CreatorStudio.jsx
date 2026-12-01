@@ -5,6 +5,7 @@ import React, { useLayoutEffect, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import StorefrontHeader from '../storefront/StorefrontHeader';
 import { Footer } from '../storefront/Storefront';
+import { listingCategories } from '../../../server/listingCategories';
 import { studioCategory as categoryFor } from '../../../server/studioCategory';
 import { productPath } from '@/lib/productPath';
 import { studioOfferFilters, studioOfferSearch, studioOfferAnchor } from '@/lib/studioOfferFilters';
@@ -16,7 +17,7 @@ import './studio.css';
 import PortfolioCard from './PortfolioCard';
 
 const choices = ['6a01d88db4bd9c7ae504f95b','6aa1b97768be737ff2548bca','6aac460c30222549564684ed','6af3ba4cd99b1cb4fa1823c0'];
-const categoryOrder = ['Ceramika','Plakaty','Sztuka','Oświetlenie','Meble','Dekoracje'];
+const categoryOrder = listingCategories.map(group => group.label);
 function picked(item) {
   const index = choices.indexOf(item.id);
   return index === -1 ? choices.length : index;

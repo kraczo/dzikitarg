@@ -1,3 +1,4 @@
+import { TrackingLinks } from '@/components/profile/ShipmentTracking';
 import { confirmedOrderLabel } from '@/lib/saleStatus';
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -117,6 +118,8 @@ export default function MyOrders() {
                     ? 'Dane do płatności otrzymasz e-mailem.'
                     : <Link className="underline" to={`/Messages?item_id=${encodeURIComponent(order.item_id)}&seller=${encodeURIComponent(order.seller_email)}`}>Wiadomości od sprzedawcy</Link>}</p>}
                 </div>}
+
+                <TrackingLinks order={order} />
 
                 {/* Review button or badge */}
                 {alreadyReviewed ? (

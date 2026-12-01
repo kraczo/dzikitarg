@@ -1,3 +1,4 @@
+import { listingCategories, matchesListingCategory } from '../../server/listingCategories';
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
@@ -12,6 +13,9 @@ const BANNER_IMAGE = '/brand/polecane.png';
 
 export default function Polecane() {
   const navigate = useNavigate();
+  const [categoryId, setCategoryId] = useState('');
+  const [subcategoryId, setSubcategoryId] = useState('');
+  const category = listingCategories.find(option => option.id === categoryId);
   const [shuffleSeed] = useState(() => Math.random());
 
   useSeoMeta({
@@ -85,6 +89,8 @@ export default function Polecane() {
     return [...seededShuffle(promoted, shuffleSeed * 1000), ...seededShuffle(regular, shuffleSeed * 500)];
   }, [items, shuffleSeed]);
 
+  const visibleItems = category ? promotedItems.filter(item => matchesListingCategory(item, category.id, subcategoryId)) : promotedItems;
+
   return (
     <div className="min-h-screen bg-[#1a1512] text-white">
       {/* Top bar */}
@@ -139,17 +145,33 @@ export default function Polecane() {
       {/* Promoted products */}
       <section className="max-w-5xl mx-auto px-4 py-12">
         <h2 className="font-serif text-2xl md:text-3xl font-bold text-center mb-8">Polecane produkty</h2>
+        <div className="mb-6 flex flex-wrap justify-center gap-4">
+          <label className="grid gap-1 text-sm">Kategoria
+            <select className="rounded border bg-background px-3 py-2 text-foreground" value={categoryId}
+              onChange={event => { setCategoryId(event.target.value); setSubcategoryId(''); }}>
+              <option value="">Wszystkie kategorie</option>
+              {listingCategories.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+            </select>
+          </label>
+          {category && <label className="grid gap-1 text-sm">Podkategoria
+            <select className="rounded border bg-background px-3 py-2 text-foreground" value={subcategoryId}
+              onChange={event => setSubcategoryId(event.target.value)}>
+              <option value="">Wszystkie podkategorie</option>
+              {category.subcategories.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+            </select>
+          </label>}
+        </div>
         {isLoading ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
             {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="aspect-square rounded-xl bg-white/5 animate-pulse" />
             ))}
           </div>
-        ) : promotedItems.length === 0 ? (
+        ) : visibleItems.length === 0 ? (
           <p className="text-center text-white/50 py-12">Brak polecanych produktów</p>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-            {promotedItems.slice(0, 12).map(item => (
+            {visibleItems.slice(0, 12).map(item => (
               <ItemCard
                 key={item.id}
                 item={item}

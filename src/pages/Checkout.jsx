@@ -59,9 +59,10 @@ function OrderForm({ itemId }) {
     city: '',
     postal: '',
     paczkomatId: '',
+    pickupPointAddress: '',
   });
 
-  const setPickupPoint = useCallback(code => setFormData(previous => ({ ...previous, paczkomatId: code })), []);
+  const setPickupPoint = useCallback((code, address = '') => setFormData(previous => ({ ...previous, paczkomatId: code, pickupPointAddress: address })), []);
 
   const { data: listing, isLoading: loadingItem, isError: itemError, refetch } = useQuery({
     queryKey: ['item', itemId],
@@ -110,13 +111,17 @@ function OrderForm({ itemId }) {
 
   const sendRequest = useMutation({
     mutationFn: async () => {
+      const point = shippingMethod === 'paczkomat' ? {
+        paczkomat_id: formData.paczkomatId.trim(),
+        pickup_point_address: formData.pickupPointAddress.trim(),
+      } : {};
       if (!user) return base44.orders.guest({
         ...quote, item_id: itemId, buyer_name: guest.name.trim(), buyer_email: guest.email.trim(),
         buyer_phone: formData.phone.trim(), quantity, payment_method: paymentMethod,
         shipping_method: shippingMethod, shipping_address: shippingMethod === 'courier' ? formData.address.trim() : '',
         shipping_city: shippingMethod === 'courier' ? formData.city.trim() : '',
         shipping_postal: shippingMethod === 'courier' ? formData.postal.trim() : '',
-        paczkomat_id: shippingMethod === 'paczkomat' ? formData.paczkomatId.trim() : '', terms_accepted: guest.terms, website: guest.website,
+        ...point, terms_accepted: guest.terms, website: guest.website,
       });
       return base44.entities.Order.create({
         ...quote, item_id: itemId,
@@ -129,7 +134,7 @@ function OrderForm({ itemId }) {
         shipping_address: shippingMethod === 'courier' ? formData.address : '',
         shipping_city: shippingMethod === 'courier' ? formData.city : '',
         shipping_postal: shippingMethod === 'courier' ? formData.postal : '',
-        paczkomat_id: shippingMethod === 'paczkomat' ? formData.paczkomatId : '',
+        ...point,
       });
     },
     onError: error => {
@@ -182,7 +187,7 @@ function OrderForm({ itemId }) {
       <div><dt>Wartość produktów</dt><dd>{orderedQty} × {formatGrosz(receipt ? goods / orderedQty : Math.round(item.price * 100))} = {formatGrosz(goods)}</dd></div>
       <div><dt>Sposób dostawy</dt><dd>{shippingMethods.find(method => method.id === delivery).label}</dd></div>
       {delivery === 'courier' && destination[0] && <div><dt>Adres dostawy</dt><dd>{destination.filter(Boolean).join(', ')}</dd></div>}
-      {delivery === 'paczkomat' && locker && <div><dt>Kod punktu InPost</dt><dd>{locker}</dd></div>}
+      {delivery === 'paczkomat' && locker && <div><dt>Kod punktu InPost</dt><dd>{locker}<span className="block">{receipt?.pickup_point_address ?? formData.pickupPointAddress}</span></dd></div>}
       {delivery !== 'pickup' && orderedQty > 1 && <div><dt>Liczba paczek</dt><dd>{orderedQty} (po jednej na sztukę)</dd></div>}
       <div><dt>Koszt dostawy</dt><dd>{formatGrosz(chargedFee)}</dd></div>
       {delivery !== 'pickup' && <div><dt>Gabaryt InPost</dt><dd>{receipt?.shipping_size ?? size} · {orderedQty} × {formatGrosz(receipt ? chargedFee / orderedQty : fees[delivery])}</dd></div>}
@@ -342,9 +347,8 @@ function OrderForm({ itemId }) {
           <div>
             <Label htmlFor="locker" className="text-[#8b8580] text-sm mb-2 block">Punkt odbioru InPost *</Label>
             <PaczkomatPicker id="locker"
-              value={formData.paczkomatId}
+              value={formData.paczkomatId} address={formData.pickupPointAddress}
               onChange={setPickupPoint}
-              userCity={user?.city}
             />
           </div>
         )}

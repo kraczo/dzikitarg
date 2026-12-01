@@ -82,7 +82,7 @@ function CreateForm({ source, session, account }) {
       for (const key of [...Object.keys(fields), 'originalCategory']) {
         if (key in restored) fields[key] = restored[key];
       }
-      return fields;
+      return fields.category ? { ...fields, ...categoryFields(fields) } : fields;
     }
     if (!source) return emptyFields;
     return {

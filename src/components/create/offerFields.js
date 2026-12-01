@@ -1,10 +1,9 @@
 import { base44 } from '@/api/base44Client';
 import { compressImage } from '@/lib/compressImage';
-import { categories as categoryConfig } from '@/components/home/CategoryIcons';
+import { listingCategories, listingCategoryId } from '../../../server/listingCategories';
 
 // Build a flat lookup of main categories (with parent) and their subcategories
-export const mainCategories = categoryConfig
-  .filter(c => c.id)
+export const mainCategories = listingCategories
   .map(c => ({ id: c.id, label: c.label, parent: 'handmade', subcategories: c.subcategories || [] }));
 
 export async function uploadPhoto(file) {
@@ -23,7 +22,7 @@ export const conditions = [
 ];
 
 export function categoryFields(item) {
-  const sub = item.subcategory;
+  const sub = listingCategoryId(item);
   const group = mainCategories.find(c => c.id === sub || c.subcategories.some(s => s.id === sub));
   return { category: group?.id || sub || item.category || '', subcategory: group && sub !== group.id ? sub : '' };
 }

@@ -1,3 +1,5 @@
+import { listingCategories } from '../../server/listingCategories';
+import { currentCategoryName } from '../../server/wallDecor';
 import React, { useLayoutEffect, useMemo } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -48,7 +50,7 @@ export default function StudioDirectory() {
   const [params] = useSearchParams();
   const { hash, state } = useLocation();
   const search = params.get('q') || '';
-  const field = params.get('dziedzina') || '';
+  const field = currentCategoryName(params.get('dziedzina')) || '';
   const filterSearch = directoryFilterSearch(search, field);
   function updateFilters(query, discipline) {
     navigate({search:directoryFilterSearch(query, discipline), hash:hash.startsWith('#pracownia-') ? '#katalog' : hash}, {replace:true, preventScrollReset:true,state});
@@ -56,7 +58,7 @@ export default function StudioDirectory() {
   const {data:studios=[],isLoading,isError,isSuccess,refetch} = useQuery({queryKey:['studioDirectory'],queryFn:loadDirectory,staleTime:30_000});
   const {data:user} = useQuery({queryKey:['currentUser'],queryFn:()=>base44.auth.me().catch(()=>null)});
   useSeoMeta({title:'Pracownie twórców',description:'Poznaj twórców, zobacz ich portfolio i znajdź pracownię po nazwie, miejscowości lub dziedzinie.',canonicalPath:'/pracownie/'});
-  const fields = useMemo(()=>[...new Set(studios.flatMap(s=>s.fields))].sort((a,b)=>a.localeCompare(b,'pl')),[studios]);
+  const fields = useMemo(() => listingCategories.map(group => group.label).filter(label => studios.some(studio => studio.fields.includes(label))), [studios]);
   const featured = studios.find(s=>s.path===featuredPath && (s.cover || s.photos.length)) || studios.find(s=>s.cover || s.photos.length);
   const cards = studios.filter(s=>s!==featured);
   if (featured) cards.splice(3,0,featured);

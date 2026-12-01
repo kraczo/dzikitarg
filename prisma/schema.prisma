@@ -347,7 +347,11 @@ model Order {
   shippingAddress String?            @map("shipping_address")
   shippingCity    String?            @map("shipping_city")
   shippingPostal  String?            @map("shipping_postal")
+  pickupPointAddress String?        @map("pickup_point_address")
   paczkomatId     String?            @map("paczkomat_id")
+  additionalTrackingNumbers String[] @default([]) @map("additional_tracking_numbers")
+  trackingEmailDueAt DateTime? @map("tracking_email_due_at")
+  paymentConfirmedAt DateTime? @map("payment_confirmed_at")
   trackingNumber  String?            @map("tracking_number")
   notes           String?
   createdAt       DateTime           @default(now()) @map("created_at")
@@ -357,6 +361,7 @@ model Order {
   reviews         UserReview[]
   @@index([buyerId, createdAt])
   @@index([status, createdAt])
+  @@index([trackingEmailDueAt], map: "orders_tracking_email_due_at_idx")
   @@map("orders")
 }
 

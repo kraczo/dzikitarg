@@ -1,3 +1,4 @@
+import { listingCategories } from '../../../server/listingCategories';
 import React from 'react';
 import {
   LayoutGrid, Lightbulb, Image, Gem, Package, Home, ChevronUp, ChevronDown
@@ -11,62 +12,11 @@ const Mug = (props) => (
   </svg>
 );
 
+const icons = { handmade_ceramics: Mug, handmade_lighting: Lightbulb, handmade_paintings: Image,
+  handmade_jewelry: Gem, handmade_home: Home, handmade_other: Package };
 export const categories = [
   { id: null, label: 'Wszystkie', icon: LayoutGrid, subcategories: [] },
-  { id: 'handmade_ceramics', label: 'Ceramika', icon: Mug, subcategories: [
-    { id: 'handmade_ceramics_mug', label: 'Kubki' },
-    { id: 'handmade_ceramics_bowl', label: 'Miski' },
-    { id: 'handmade_ceramics_plate', label: 'Talerze' },
-    { id: 'handmade_ceramics_platter', label: 'Patery' },
-    { id: 'handmade_ceramics_vase', label: 'Wazony' },
-    { id: 'handmade_ceramics_deco', label: 'Dekoracje ceramiczne' },
-  ]},
-  { id: 'handmade_lighting', label: 'Oświetlenie', icon: Lightbulb, subcategories: [
-    { id: 'handmade_lighting_table', label: 'Lampy stołowe' },
-    { id: 'handmade_lighting_floor', label: 'Lampy stojące' },
-    { id: 'handmade_lighting_wall', label: 'Kinkiety' },
-    { id: 'handmade_lighting_chandelier', label: 'Żyrandole' },
-    { id: 'handmade_lighting_desk', label: 'Lampki biurkowe' },
-  ]},
-  { id: 'handmade_paintings', label: 'Obrazy', icon: Image, subcategories: [
-    { id: 'handmade_paintings_painting', label: 'Malarstwo' },
-    { id: 'handmade_paintings_poster', label: 'Druk' },
-    { id: 'handmade_paintings_graphics', label: 'Grafiki' },
-    { id: 'handmade_paintings_sculpture', label: 'Rzeźba' },
-    { id: 'handmade_paintings_photo', label: 'Fotografia' },
-    { id: 'handmade_paintings_drawing', label: 'Rysunek' },
-    { id: 'handmade_paintings_other', label: 'Inne' },
-  ]},
-  { id: 'handmade_jewelry', label: 'Biżuteria', icon: Gem, subcategories: [
-    { id: 'handmade_jewelry_necklace', label: 'Naszyjniki' },
-    { id: 'handmade_jewelry_chain', label: 'Łańcuszki' },
-    { id: 'handmade_jewelry_bracelet', label: 'Bransoletki' },
-    { id: 'handmade_jewelry_ring', label: 'Pierścionki' },
-    { id: 'handmade_jewelry_earring', label: 'Kolczyki' },
-    { id: 'handmade_jewelry_brooch', label: 'Broszki' },
-  ]},
-  { id: 'handmade_home', label: 'Do domu', icon: Home, subcategories: [
-    { id: 'handmade_home_kitchen', label: 'Do kuchni' },
-    { id: 'handmade_home_textiles', label: 'Tekstylia' },
-    { id: 'handmade_home_vases', label: 'Wazony' },
-    { id: 'handmade_home_planters', label: 'Doniczki' },
-    { id: 'handmade_home_candles', label: 'Świece' },
-    { id: 'handmade_home_wreaths', label: 'Wianki' },
-    { id: 'handmade_home_furniture', label: 'Meble' },
-    { id: 'handmade_home_clocks', label: 'Zegary' },
-    { id: 'handmade_home_other', label: 'Pozostałe' },
-  ]},
-  { id: 'handmade_other', label: 'Pozostałe', icon: Package, subcategories: [
-    { id: 'handmade_other_cosmetics', label: 'Kosmetyki' },
-    { id: 'handmade_other_fashion', label: 'Moda' },
-    { id: 'handmade_other_cards', label: 'Kartki' },
-    { id: 'handmade_other_stickers', label: 'Naklejki' },
-    { id: 'handmade_other_pins', label: 'Przypinki' },
-    { id: 'handmade_other_calendars', label: 'Kalendarze' },
-    { id: 'handmade_other_metalwork', label: 'Metaloplastyka' },
-    { id: 'handmade_other_toys', label: 'Zabawki' },
-    { id: 'handmade_other_other', label: 'Pozostałe' },
-  ]},
+  ...listingCategories.map(category => ({ ...category, icon: icons[category.id] })),
 ];
 
 export default function CategoryIcons({ selected, onSelect }) {

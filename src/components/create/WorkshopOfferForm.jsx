@@ -17,6 +17,7 @@ export default function WorkshopOfferForm({data, setData, type, setType, images,
   const heading = useRef(null);
   const submit = useRef(null);
   const category = categories.find(c=>c.id===data.category);
+  const subcategory = category?.subcategories.find(option => option.id === data.subcategory);
   const auction = type==='auction';
   const priceKey = auction ? 'startingPrice' : 'price';
   const price = editing && auction ? auctionPrice : data[priceKey];
@@ -71,7 +72,7 @@ export default function WorkshopOfferForm({data, setData, type, setType, images,
         <p className="offer-caption" ref={heading} tabIndex="-1"><Eye size={16}/> Podgląd oferty</p>
         {images.length ? <div className="product-detail offer-gallery"><ProductGallery key={JSON.stringify(images)} images={images} title={data.title || 'Zdjęcie oferty'}/></div> : <div className="offer-cover blank"><ImageIcon size={32}/><span>Dodaj zdjęcie główne</span></div>}
         <div className="offer-copy">
-          {category && <p className="offer-category">{category.label}</p>}
+          {category && <p className="offer-category">{category.label}{subcategory && <> › {subcategory.label}</>}</p>}
           <h3>{data.title || 'Nazwa pracy'}</h3>
           <p className="offer-amount">{price != null && price !== '' && Number(price)>=0 ? (auction && !editing?'Od ':'')+currency.format(price) : 'Podaj cenę'}</p>
           {shippingLabel(data.workshop) && <p>{shippingLabel(data.workshop)}</p>}

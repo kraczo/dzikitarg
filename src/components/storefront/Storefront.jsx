@@ -12,7 +12,7 @@ import { ArrowRight, ArrowLeft } from 'lucide-react';
 import ItemCard from '../home/ItemCard';
 import ItemCardSkeleton from '../home/ItemCardSkeleton';
 import StorefrontHeader from './StorefrontHeader';
-import { categories, collections, browseCollections, followedCollection, inCategory, availableListings } from './catalog';
+import { catalogCategory, collections, browseCollections, followedCollection, inCategory, availableListings } from './catalog';
 import { isStorefrontCard, rememberCard } from '@/lib/rememberCard';
 import { resultLabel, storefrontCardId, storefrontProductSearch } from './offerNavigation';
 import { savedHomeView, homeReturnUrl, openFromHome, openResultsFromList } from './homeReturn';
@@ -67,7 +67,7 @@ export default function Storefront({items,loading,failed,retry,user,favorites,fa
   const [params]=useSearchParams(), navigate=useNavigate();
   const searchInput = useRef(null);
   const query=params.get('q')||'', section=params.get('typ')||'';
-  const category=categories.find(c=>c.name===params.get('kategoria'));
+  const category=catalogCategory(params.get('kategoria'), section);
   const collection=browseCollections.find(c=>c.id===params.get('kolekcja'));
   const filtered=Boolean(query||category), landing=!collection&&!filtered;
   const {pathname, search:locationSearch, hash:publicHash, state} = useLocation();

@@ -1,7 +1,7 @@
 import BrandLogo from '@/components/BrandLogo';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Menu, Search, UserRound, ChevronDown, Armchair, Coffee, Lamp, Flower2, Image, Plus, Store, Moon, Sun } from 'lucide-react';
+import { Menu, Search, UserRound, ChevronDown, Coffee, Lamp, Gem, House, Package, Image, Plus, Store, Moon, Sun } from 'lucide-react';
 import { homeReturnUrl } from './homeReturn';
 import { categories, collections } from './catalog';
 import LanguageSwitcher from '@/i18n/LanguageSwitcher';
@@ -17,7 +17,8 @@ const themeLabels = {
   es: ['Activar el tema oscuro', 'Activar el tema claro'],
 };
 
-const icons = [Coffee, Armchair, Lamp, Flower2, Image];
+const icons = { handmade_ceramics: Coffee, handmade_lighting: Lamp, handmade_paintings: Image,
+  handmade_jewelry: Gem, handmade_home: House, handmade_other: Package };
 
 export default function StorefrontHeader({ user, query, searchInputRef, onSearch, onPick, directoryLink = '/pracownie/', homeUrl, homeState, onOpenBrowseLink }) {
   const {state} = useLocation();
@@ -65,8 +66,8 @@ export default function StorefrontHeader({ user, query, searchInputRef, onSearch
     <nav className="category-bar frame" aria-label="Pracownie i kategorie">
       <NavLink id="menu-pracownie" className="studios-link" to={directoryLink} state={state} end onClick={e=>{close();onOpenBrowseLink?.(e);}} onFocus={close}
         onPointerEnter={e => { if (e.pointerType === 'mouse' && !pinned) close(); }}><Store aria-hidden="true"/>Pracownie</NavLink>
-      {categories.map((c, i) => {
-      const Icon = icons[i];
+      {categories.map(c => {
+      const Icon = icons[c.id];
       return <button key={c.name} id={'kategoria-' + c.id} aria-expanded={open === c.name}
         onPointerEnter={e => { if (e.pointerType === 'mouse' && open !== 'menu' && open !== c.name) { trigger.current=e.currentTarget; setOpen(c.name); setPinned(false); } }}
         onKeyDown={e => { if(e.key === 'ArrowDown') { e.preventDefault(); trigger.current=e.currentTarget; setOpen(c.name); setPinned(true); requestAnimationFrame(()=>header.current?.querySelector('.drop button')?.focus()); } }}

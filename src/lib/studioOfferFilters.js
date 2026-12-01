@@ -1,3 +1,4 @@
+import { currentCategoryName } from '../../server/wallDecor';
 import { directoryFiltersFrom } from './studioDirectoryFilters';
 
 export function studioOfferFilters(search) {
@@ -5,7 +6,7 @@ export function studioOfferFilters(search) {
   const order = params.get('sort');
   const limit = Number(params.get('limit'));
   return {
-    category: params.get('kategoria') || '',
+    category: currentCategoryName(params.get('kategoria')) || '',
     order: ['asc', 'desc', 'new'].includes(order) ? order : 'picked',
     limit: Number.isSafeInteger(limit) && limit >= 8 ? limit : 8,
   };
