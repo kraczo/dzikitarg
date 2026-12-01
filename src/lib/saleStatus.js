@@ -9,6 +9,7 @@ export function soldItemLabel(item) {
 }
 
 export function confirmedOrderLabel(order) {
+  if (order.payment_method === 'arrange' && order.payment_status === 'pending') return 'Sprzedane · oczekuje na dane do wpłaty';
   if (order.payment_status === 'paid') return labels.paid;
   if (order.payment_status === 'pending') return labels.awaiting_payment;
   if (order.payment_status === 'refunded') return 'Płatność zwrócona';

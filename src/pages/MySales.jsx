@@ -1,3 +1,4 @@
+import OrderPaymentDetails from '@/components/profile/OrderPaymentDetails';
 import { confirmedOrderLabel } from '@/lib/saleStatus';
 import PaymentDetailsNotice from '@/components/profile/PaymentDetailsNotice';
 import React, { useState } from 'react';
@@ -24,7 +25,7 @@ function PendingOrderCard({ order, item, seller, onConfirm, onReject, isLoading 
   const total = Number(order.amount) + Number(shippingCost.replace(',', '.'));
   const shippingLabel = {
     paczkomat: 'Paczkomat InPost',
-    courier: 'Kurier DPD',
+    courier: 'Kurier',
     poczta: 'Poczta Polska',
     pickup: 'Odbiór osobisty',
   }[order.shipping_method] || order.shipping_method;
@@ -80,7 +81,7 @@ function PendingOrderCard({ order, item, seller, onConfirm, onReject, isLoading 
               <span className="text-[#c4a77d] text-sm">💳</span>
               <span className="text-sm text-[#f5f0e8]">
                 Preferowana płatność: <span className="font-semibold">
-                  {order.payment_method === 'blik' ? '📱 BLIK' : order.payment_method === 'transfer' ? '🏦 Przelew bankowy' : order.payment_method === 'arrange' ? 'Do ustalenia przy akceptacji' : order.payment_method}
+                  {order.payment_method === 'blik' ? '📱 BLIK' : order.payment_method === 'transfer' ? '🏦 Przelew bankowy' : order.payment_method === 'arrange' ? 'Sprzedawca podaje dane do wpłaty' : order.payment_method}
                 </span>
               </span>
             </div>
@@ -146,7 +147,7 @@ function PendingOrderCard({ order, item, seller, onConfirm, onReject, isLoading 
 export default function MySales() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState('pending');
+  const [activeTab, setActiveTab] = useState('sold');
   const [reviewTarget, setReviewTarget] = useState(null);
 
   const { data: user } = useQuery({
@@ -225,7 +226,7 @@ export default function MySales() {
             }`}
           >
             <Clock className="w-4 h-4" />
-            Oczekujące
+            Starsze do akceptacji
             {pendingOrders.length > 0 && (
               <span className="ml-1 px-1.5 py-0.5 bg-[#c23a3a] text-white text-xs font-bold rounded-full">
                 {pendingOrders.length}
@@ -289,7 +290,7 @@ export default function MySales() {
               const alreadyReviewed = reviewedOrderIds.has(order.id);
               const shippingLabel = {
                 paczkomat: 'Paczkomat InPost',
-                courier: 'Kurier DPD',
+                courier: 'Kurier',
                 poczta: 'Poczta Polska',
                 pickup: 'Odbiór osobisty',
               }[order.shipping_method] || order.shipping_method;
@@ -342,7 +343,7 @@ export default function MySales() {
                       <div className="flex items-center gap-2">
                         <span className="text-[#c4a77d] text-sm">💳</span>
                         <span className="text-sm text-[#f5f0e8]">
-                          {order.payment_method === 'blik' ? '📱 BLIK' : order.payment_method === 'transfer' ? '🏦 Przelew bankowy' : order.payment_method === 'arrange' ? 'Do ustalenia przy akceptacji' : order.payment_method}
+                          {order.payment_method === 'blik' ? '📱 BLIK' : order.payment_method === 'transfer' ? '🏦 Przelew bankowy' : order.payment_method === 'arrange' ? 'Sprzedawca podaje dane do wpłaty' : order.payment_method}
                         </span>
                       </div>
                     )}
@@ -359,17 +360,29 @@ export default function MySales() {
                   </div>
 
                   <p>Produkty {formatPrice(order.amount)} + dostawa {formatPrice(order.shipping_cost)} = <strong>{formatPrice(order.total_amount)}</strong></p>
+                  {order.shipping_size && order.shipping_method !== 'pickup' && <p>Gabaryt InPost {order.shipping_size} · {order.quantity} szt.</p>}
+                  {order.status === 'confirmed' && order.payment_method === 'arrange' &&
+                    <OrderPaymentDetails seller={user} busy={changeOrder.isPending} onSend={payment => changeOrder.mutate({id:order.id,changes:{payment}})}/>}
                   {order.payment_email_pending && <div role="status">
                     <p>E-mail z danymi do płatności oczekuje na wysłanie.</p>
                     <Button disabled={changeOrder.isPending} onClick={() => changeOrder.mutate({ id: order.id, changes: { resend_payment_email: true } })}>
                       Ponów wysyłkę danych
                     </Button>
                   </div>}
-                  {order.payment_status === 'pending' && <Button disabled={changeOrder.isPending}
+                  {order.payment_status === 'pending' && order.payment_method !== 'arrange' && <Button disabled={changeOrder.isPending}
                     onClick={() => changeOrder.mutate({ id: order.id, changes: { payment_status: 'paid' } })}>
                     Potwierdź otrzymanie wpłaty · {formatPrice(order.total_amount)}
                   </Button>}
                   {order.payment_status === 'paid' && <p role="status">Wpłata potwierdzona</p>}
+
+                  {order.status === 'confirmed' && order.payment_status === 'pending' && <Button variant="outline" disabled={changeOrder.isPending}
+                    onClick={() => { if (window.confirm('Anulować nieopłacone zamówienie i zwolnić przedmiot?')) changeOrder.mutate({id:order.id,changes:{status:'cancelled'}}); }}>
+                    Anuluj nieopłacone zamówienie
+                  </Button>}
+                  {order.status === 'confirmed' && order.payment_status === 'paid' && <Button disabled={changeOrder.isPending}
+                    onClick={()=>changeOrder.mutate({id:order.id,changes:{status:order.shipping_method === 'pickup' ? 'delivered' : 'shipped'}})}>
+                    {order.shipping_method === 'pickup' ? 'Potwierdź wydanie przedmiotu' : 'Oznacz jako wysłane'}
+                  </Button>}
 
                   {/* Review */}
                   {alreadyReviewed ? (

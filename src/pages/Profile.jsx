@@ -72,7 +72,7 @@ export default function Profile() {
       if (!user) return [];
       const myIds = myListings.map(i => i.id);
       if (myIds.length === 0) return [];
-      const orders = await base44.entities.Order.filter({ status: 'pending' });
+      const orders = await base44.entities.Order.filter({ seller_email:user.email, status: { $in:['pending','confirmed'] } });
       return orders.filter(o => myIds.includes(o.item_id));
     },
     enabled: !!user && myListings.length > 0,
@@ -184,7 +184,7 @@ export default function Profile() {
         <div className="account-next-grid">
           <Link to={pendingOrdersCount ? '/MySales' : '/CreateItem'}>
             <Plus aria-hidden="true" />
-            <strong>{pendingOrdersCount ? `${pendingOrdersCount} zamówień czeka na odpowiedź` : activeListings.length ? 'Dodaj kolejną pracę' : 'Wystaw pierwszą pracę'}</strong>
+            <strong>{pendingOrdersCount ? `${pendingOrdersCount} zamówień do obsługi` : activeListings.length ? 'Dodaj kolejną pracę' : 'Wystaw pierwszą pracę'}</strong>
             <span>{pendingOrdersCount ? 'Przejdź do sprzedaży' : 'Pokaż swoje rękodzieło innym'} →</span>
           </Link>
           <Link to={favorites.length ? '/Favorites' : '/'}>

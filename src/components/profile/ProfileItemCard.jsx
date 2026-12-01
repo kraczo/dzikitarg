@@ -82,7 +82,7 @@ export default function ProfileItemCard({ item, onDelete, hasPendingOrder }) {
               <div className="absolute top-2 right-2 z-10">
                 <div className="flex items-center gap-1 px-2 py-1 bg-[#2d4a2d] border border-[#5a6650] rounded-lg">
                   <div className="w-1.5 h-1.5 rounded-full bg-[#7cb587] animate-pulse" />
-                  <span className="text-[#7cb587] text-[10px] font-bold">DO ZATWIERDZENIA</span>
+                  <span className="text-[#7cb587] text-[10px] font-bold">ZAMÓWIENIE</span>
                 </div>
               </div>
             )}

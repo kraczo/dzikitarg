@@ -113,7 +113,7 @@ export default function MyOrders() {
                 {['confirmed', 'shipped', 'delivered'].includes(order.status) && <div className="text-sm space-y-1">
                   <p>W tym dostawa {Number(order.shipping_cost).toLocaleString('pl-PL')} zł</p>
                   {order.payment_status === 'paid' && <p>Sprzedawca potwierdził wpłatę.</p>}
-                  {order.payment_status === 'pending' && <p>Oczekuje na wpłatę. {order.guest
+                  {order.payment_status === 'pending' && <p>{order.payment_method === 'arrange' ? 'Sprzedawca prześle dane do wpłaty.' : 'Oczekuje na wpłatę.'} {order.guest
                     ? 'Dane do płatności otrzymasz e-mailem.'
                     : <Link className="underline" to={`/Messages?item_id=${encodeURIComponent(order.item_id)}&seller=${encodeURIComponent(order.seller_email)}`}>Wiadomości od sprzedawcy</Link>}</p>}
                 </div>}

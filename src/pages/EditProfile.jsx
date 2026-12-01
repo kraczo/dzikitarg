@@ -1,3 +1,5 @@
+import ParcelSizeField from '@/components/create/ParcelSizeField';
+import { formatGrosz, effectiveSize, tariffs } from '../../server/shipping';
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -23,6 +25,7 @@ export default function EditProfile() {
   });
 
   const [formData, setFormData] = useState({
+    shipping_size: null,
     full_name: '',
     phone: '',
     shipping_name: '',
@@ -41,6 +44,7 @@ export default function EditProfile() {
   useEffect(() => {
     if (user) {
       setFormData({
+        shipping_size: user.shipping_size ?? null,
         full_name: user.full_name || '',
         phone: user.phone || '',
         shipping_name: user.shipping_name || user.full_name || '',
@@ -73,6 +77,7 @@ export default function EditProfile() {
     }
   });
 
+  const rate = tariffs[effectiveSize(null, formData.shipping_size)];
   const handleSubmit = (e) => {
     e.preventDefault();
     updateProfile.mutate(formData);
@@ -230,10 +235,16 @@ export default function EditProfile() {
           </div>
         </div>
 
+        <section className="space-y-2">
+          <h2 className="font-semibold">Cennik dostawy pracowni</h2>
+          <ParcelSizeField studio value={formData.shipping_size} onChange={shipping_size => setFormData(f=>({...f,shipping_size}))}/>
+          <p>{rate.paczkomat !== null && 'Paczkomat ' + formatGrosz(rate.paczkomat) + ' · '}{rate.courier !== null && 'Kurier ' + formatGrosz(rate.courier) + ' · '}Odbiór osobisty 0 zł</p>
+        </section>
+
         {/* Payment info */}
         <div className="space-y-4">
           <h2 id="dane-do-platnosci" ref={paymentHeading} tabIndex={-1} className="scroll-mt-24 text-sm font-semibold text-[#c4a77d] uppercase tracking-wider">Dane do płatności</h2>
-          <p className="text-xs text-[#8b8580] -mt-2">Zapisane dane możesz wykorzystać przy kolejnych zamówieniach. Możesz też podać je osobno przy akceptacji zamówienia.</p>
+          <p className="text-xs text-[#8b8580] -mt-2">Kupujący otrzyma zapisane dane od razu po zamówieniu. Możesz też podać je osobno do zamówienia.</p>
 
           <div>
             <Label htmlFor="blik-number" className="text-[#8b8580]">Numer telefonu do BLIK</Label>

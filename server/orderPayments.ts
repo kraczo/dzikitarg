@@ -18,7 +18,7 @@ export function availablePaymentMethods(seller: PaymentProfile) {
   return Object.entries(destinations(seller)).filter(([, value]) => Boolean(value)).map(([method]) => method);
 }
 
-const orderDetails = { item: { include: { seller: true } }, buyer: true } as const;
+export const orderDetails = { item: { include: { seller: true } }, buyer: true } as const;
 type Order = Prisma.OrderGetPayload<{ include: typeof orderDetails }>;
 const orderNumber = (order: Order) => (order.legacyId ?? order.id).slice(-8).toUpperCase();
 const money = (value: Prisma.Decimal) => value.toFixed(2).replace('.', ',') + ' zł';
@@ -53,7 +53,7 @@ function instructions(order: Order, shipping: Prisma.Decimal, total: Prisma.Deci
   const { seller } = order.item;
   const recipient = seller.shippingName || seller.fullName || seller.email;
   return [
-    `Sprzedawca zaakceptował zamówienie ${orderNumber(order)} na „${order.item.title}”.`,
+    `Zamówienie ${orderNumber(order)} na „${order.item.title}”.`,
     `Wartość produktów (${order.quantity} szt.): ${money(order.amount)}`,
     `Dostawa: ${money(shipping)}`,
     `Razem do zapłaty: ${money(total)}`,
@@ -63,9 +63,29 @@ function instructions(order: Order, shipping: Prisma.Decimal, total: Prisma.Deci
   ].join('\n');
 }
 
+async function saveInstructions(tx: Prisma.TransactionClient, row: Order, shipping: Prisma.Decimal, total: Prisma.Decimal, details?: ConfirmationDetails) {
+  const payment = resolvePayment(row, details);
+  const message = instructions(row, shipping, total, payment);
+  const changed = await tx.order.updateMany({
+    where: { id: row.id, status: row.status, paymentStatus: 'PENDING', paymentInstructionsCiphertext: null },
+    data: { status: 'CONFIRMED', paymentMethod: payment.method, shippingCost: shipping, totalAmount: total, paymentInstructionsCiphertext: encryptProfileValue(message) },
+  });
+  if (!changed.count) throw new OrderFlowError(409, 'order_state_changed');
+  if (row.buyerId) await tx.message.create({ data: {
+    itemId: row.itemId, senderId: row.item.sellerId, receiverId: row.buyerId, message,
+  } });
+  return tx.order.findUniqueOrThrow({ where: { id: row.id }, include: orderDetails });
+}
+
+export function recordCheckoutInstructions(tx: Prisma.TransactionClient, order: Order) {
+  return saveInstructions(tx, order, order.shippingCost, order.totalAmount);
+}
+
+export const receiptInstructions = (order: Order) => decryptProfileValue(order.paymentInstructionsCiphertext);
+
 // Persist the exact instructions before contacting SMTP. A seller can retry a failed
 // delivery, even if their profile or the item changes. A lease also covers lost requests.
-async function deliverGuestInstructions(order: Order, log: FastifyBaseLogger) {
+export async function deliverGuestInstructions(order: Order, log: FastifyBaseLogger) {
   if (!order.guestEmail || !order.paymentInstructionsCiphertext || order.paymentEmailSentAt) return order;
   const attempt = new Date();
   const claim = await prisma.order.updateMany({
@@ -88,6 +108,7 @@ async function deliverGuestInstructions(order: Order, log: FastifyBaseLogger) {
 }
 
 const actions = z.union([
+  z.object({ payment: confirmationDetails }).strict(),
   z.object({ status: z.literal('confirmed'), shipping_cost: shippingPrice, payment: confirmationDetails.optional() }).strict(),
   z.object({ payment_status: z.literal('paid') }).strict(),
   z.object({ resend_payment_email: z.literal(true) }).strict(),
@@ -108,6 +129,11 @@ export async function updateOrder(id: string, actor: { id: string; role: string 
     if (row.status !== 'CONFIRMED' || row.paymentStatus !== 'PENDING' || !row.guestEmail || !row.paymentInstructionsCiphertext) throw conflict();
     return deliverGuestInstructions(row, log);
   }
+  if ('payment' in action && !('shipping_cost' in action)) {
+    if (row.status !== 'CONFIRMED' || row.paymentMethod !== 'arrange' || row.paymentStatus !== 'PENDING') throw conflict();
+    const updated = await prisma.$transaction(tx => saveInstructions(tx, row, row.shippingCost, row.totalAmount, action.payment));
+    return deliverGuestInstructions(updated, log);
+  }
   if ('shipping_cost' in action) {
     const shipping = action.shipping_cost;
     if (row.shippingMethod === 'PICKUP' && !shipping.isZero()) throw new OrderFlowError(400, 'pickup_must_be_free');
@@ -115,21 +141,11 @@ export async function updateOrder(id: string, actor: { id: string; role: string 
     if (row.status !== 'PENDING') throw conflict();
     const total = row.amount.plus(shipping);
     if (total.gte('10000000000')) throw new OrderFlowError(400, 'order_total_too_large');
-    const payment = resolvePayment(row, action.payment);
-    const message = instructions(row, shipping, total, payment);
-    const confirmed = await prisma.$transaction(async tx => {
-      const changed = await tx.order.updateMany({ where: { id: row.id, status: 'PENDING' },
-        data: { status: 'CONFIRMED', paymentMethod: payment.method, shippingCost: shipping, totalAmount: total, paymentInstructionsCiphertext: encryptProfileValue(message) } });
-      if (!changed.count) throw conflict();
-      if (row.buyerId) await tx.message.create({ data: {
-        itemId: row.itemId, senderId: row.item.sellerId, receiverId: row.buyerId, message,
-      } });
-      return tx.order.findUniqueOrThrow({ where: { id: row.id }, include: orderDetails });
-    });
+    const confirmed = await prisma.$transaction(tx => saveInstructions(tx, row, shipping, total, action.payment));
     return deliverGuestInstructions(confirmed, log);
   }
   if ('payment_status' in action) {
-    if (row.status === 'PENDING' || row.status === 'CANCELLED') throw conflict();
+    if (row.status === 'PENDING' || row.status === 'CANCELLED' || row.paymentMethod === 'arrange') throw conflict();
     if (row.paymentStatus === 'PAID') return row;
     const changed = await prisma.order.updateMany({ where: { id: row.id, status: { in: ['CONFIRMED', 'SHIPPED', 'DELIVERED'] }, paymentStatus: 'PENDING' },
       data: { paymentStatus: 'PAID' } });
@@ -140,6 +156,8 @@ export async function updateOrder(id: string, actor: { id: string; role: string 
   const status = { cancelled: 'CANCELLED', shipped: 'SHIPPED', delivered: 'DELIVERED' } as const;
   const next = action.status && status[action.status];
   if (next && next !== 'CANCELLED' && (row.status === 'PENDING' || row.status === 'CANCELLED')) throw conflict();
+  if ((next === 'SHIPPED' || next === 'DELIVERED') && row.paymentStatus !== 'PAID') throw conflict();
+  if (next === 'CANCELLED' && (row.paymentStatus === 'PAID' || row.status === 'SHIPPED' || row.status === 'DELIVERED')) throw conflict();
   const updated = await prisma.$transaction(async tx => {
     const changed = await tx.order.updateMany({ where: { id: row.id, status: row.status, paymentStatus: row.paymentStatus },
       data: { status: next, trackingNumber: action.tracking_number } });

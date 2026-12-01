@@ -1,3 +1,4 @@
+import { formatGrosz, tariffs, effectiveSize } from '../../../server/shipping';
 import { soldItemLabel } from '@/lib/saleStatus';
 import { InspirationMembership } from '../item/InspirationMembership';
 import { shippingLabel } from '@/lib/workshop';
@@ -33,6 +34,8 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
   const isAuction = item.type === 'auction';
   const active = bid.auction?.status === 'active' && (!bid.auction.end_time || new Date(bid.auction.end_time) > new Date()) && !ended;
   const available = item.status === 'available' && (isAuction ? active : item.quantity !== 0);
+  const size = effectiveSize(item.shipping_size);
+  const fees = tariffs[size];
   const stock = item.status === 'sold' ? soldItemLabel(item) : item.status === 'reserved' ? 'Zarezerwowane' :
     isAuction && bid.loading ? 'Ładowanie aukcji' : isAuction ? (available ? 'Aukcja trwa' : 'Licytacja niedostępna') :
     !available ? 'Niedostępne' : item.quantity === 1 ? 'Dostępna 1 sztuka' : item.quantity > 1 ? 'Dostępne: ' + item.quantity + ' szt.' : 'Dostępne';
@@ -92,7 +95,7 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
           <div className="price-line"><strong>{money(isAuction ? bid.auction?.current_bid || bid.auction?.starting_price || item.price : item.price)}</strong><span><i style={{opacity:available ? 1 : .4}} />{stock}</span></div>
           {shippingLabel(item.workshop) && <p className="shipping-label">{shippingLabel(item.workshop)}</p>}
           {available && !isAuction && <div className="delivery-terms">
-            <p>Sprzedawca poda koszt wysyłki przy akceptacji zamówienia.</p>
+            <p>{fees.paczkomat !== null && 'Paczkomat ' + formatGrosz(fees.paczkomat) + ' · '}{fees.courier !== null && 'Kurier ' + formatGrosz(fees.courier) + ' · '}{size === 'pickup_only' ? 'Tylko odbiór osobisty' : 'Gabaryt ' + size + ' za sztukę'}</p>
             <p>Odbiór osobisty jest bezpłatny po uzgodnieniu ze sprzedawcą.</p>
           </div>}
           {isAuction && bid.auction && <div className="bid-details">

@@ -1,3 +1,4 @@
+import ParcelSizeField from './ParcelSizeField';
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -23,6 +24,7 @@ export default function FulfillmentFields({ value = emptyWorkshop, change, accou
   const set = (field, v) => change({...value,[field]:v});
   return <section>
     <h2>Realizacja i pielęgnacja</h2>
+    <ParcelSizeField value={value.shipping_size} onChange={v=>set('shipping_size',v)}/>
     <div className="offer-pair">
       <label className="offer-field">Realizacja<select value={value.mode} onChange={e=>change({...value,mode:e.target.value,time:e.target.value ? value.time || '2d' : ''})}>
         <option value="">Nie podaję terminu</option><option value="ready">Gotowe do wysyłki</option><option value="made">Na zamówienie</option>

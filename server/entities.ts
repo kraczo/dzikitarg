@@ -1,4 +1,5 @@
-import { availablePaymentMethods, OrderFlowError, updateOrder } from './orderPayments.js';
+import { effectiveSize, tariffs } from './shipping.js';
+import { availablePaymentMethods, deliverGuestInstructions, orderDetails, recordCheckoutInstructions, receiptInstructions, OrderFlowError, updateOrder } from './orderPayments.js';
 import { workshopDetails } from './workshopFields.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -42,7 +43,7 @@ export function saleStage(item: { status: string; orders?: { status: string; pay
 }
 
 export function serializeItem(row: any) {
-  return { id: publicId(row), created_date: date(row.createdAt), updated_date: date(row.updatedAt), sale_stage: saleStage(row), available_payment_methods: availablePaymentMethods(row.seller ?? {}), workshop: row.workshop, created_by: row.seller?.email, title: row.title, description: row.description, price: num(row.price), category: row.category, subcategory: row.subcategory, tags: row.tags, era: row.era, style: row.style, condition: row.condition, status: lower(row.status), images: row.images, negotiable: row.negotiable, type: lower(row.type), promoted: row.promoted, featured: row.featured, city: row.city, province: row.province, lat: num(row.lat), lng: num(row.lng), ai_used: row.aiUsed, quantity: row.quantity };
+  return { id: publicId(row), created_date: date(row.createdAt), updated_date: date(row.updatedAt), sale_stage: saleStage(row), shipping_size: effectiveSize(row.workshop?.shipping_size, row.seller?.shippingSize), available_payment_methods: availablePaymentMethods(row.seller ?? {}), workshop: row.workshop, created_by: row.seller?.email, title: row.title, description: row.description, price: num(row.price), category: row.category, subcategory: row.subcategory, tags: row.tags, era: row.era, style: row.style, condition: row.condition, status: lower(row.status), images: row.images, negotiable: row.negotiable, type: lower(row.type), promoted: row.promoted, featured: row.featured, city: row.city, province: row.province, lat: num(row.lat), lng: num(row.lng), ai_used: row.aiUsed, quantity: row.quantity };
 }
 
 function serialize(name: EntityName, row: any): Record<string, any> {
@@ -55,7 +56,7 @@ function serialize(name: EntityName, row: any): Record<string, any> {
     case 'LiveAuction': return { ...base, title: row.title, description: row.description, thumbnail: row.thumbnail, scheduled_time: date(row.scheduledTime), status: lower(row.status), stream_url: row.streamUrl, viewer_count: row.viewerCount, current_item_id: row.currentItem?.legacyId ?? row.currentItemId, items: row.itemIds };
     case 'ChatMessage': return { ...base, live_auction_id: publicId(row.liveAuction), sender_name: row.senderName, sender_email: row.sender?.email ?? row.senderEmail, message: row.message, type: lower(row.type) };
     case 'Message': return { ...base, item_id: publicId(row.item), sender_email: row.sender?.email, receiver_email: row.receiver?.email, message: row.message, image_url: row.imageUrl, file_url: row.fileUrl, file_name: row.fileName, proposed_price: num(row.proposedPrice), type: lower(row.type), read: Boolean(row.readAt) };
-    case 'Order': return { ...base, payment_email_pending: Boolean(row.guestEmail && row.paymentInstructionsCiphertext && !row.paymentEmailSentAt && row.paymentStatus === 'PENDING' && row.status === 'CONFIRMED'), item_id: publicId(row.item), buyer_email: row.buyer?.email ?? row.guestEmail, guest: !row.buyerId, seller_email: row.item?.seller?.email, buyer_name: row.buyerName, buyer_phone: row.buyerPhone, quantity: row.quantity, amount: num(row.amount), shipping_cost: num(row.shippingCost), total_amount: num(row.totalAmount), payment_method: row.paymentMethod, payment_status: lower(row.paymentStatus), status: lower(row.status), shipping_method: lower(row.shippingMethod), shipping_address: row.shippingAddress, shipping_city: row.shippingCity, shipping_postal: row.shippingPostal, paczkomat_id: row.paczkomatId, tracking_number: row.trackingNumber, notes: row.notes };
+    case 'Order': return { ...base, shipping_size: row.shippingSize, payment_email_pending: Boolean(row.guestEmail && row.paymentInstructionsCiphertext && !row.paymentEmailSentAt && row.paymentStatus === 'PENDING' && row.status === 'CONFIRMED'), item_id: publicId(row.item), buyer_email: row.buyer?.email ?? row.guestEmail, guest: !row.buyerId, seller_email: row.item?.seller?.email, buyer_name: row.buyerName, buyer_phone: row.buyerPhone, quantity: row.quantity, amount: num(row.amount), shipping_cost: num(row.shippingCost), total_amount: num(row.totalAmount), payment_method: row.paymentMethod, payment_status: lower(row.paymentStatus), status: lower(row.status), shipping_method: lower(row.shippingMethod), shipping_address: row.shippingAddress, shipping_city: row.shippingCity, shipping_postal: row.shippingPostal, paczkomat_id: row.paczkomatId, tracking_number: row.trackingNumber, notes: row.notes };
     case 'Portfolio': return { ...base, artist_email: row.artist?.email, bio: row.bio, images: row.images, instagram: row.instagram, website: row.website, styles: row.styles, theme: row.theme, palette: row.palette };
     case 'PromoCode': return { ...base, code: row.code, description: row.description, active: row.active, uses_left: row.usesLeft, total_uses: row.totalUses };
     case 'PromotePayment': return { ...base, item_id: row.item ? publicId(row.item) : null, user_email: row.user?.email, item_title: row.itemTitle, stripe_session_id: row.stripeSessionId, amount: num(row.amount), type: lower(row.type), status: lower(row.status) };
@@ -115,27 +116,69 @@ async function byPublicId(delegate: any, id: string, include?: any) {
 }
 async function userByEmail(email?: string) { return email ? prisma.user.findUnique({ where: { email: email.toLowerCase() } }) : null; }
 
-async function reserveOrder(itemId: string, buyer: any | null, input: any, guestEmail?: string) {
-  return prisma.$transaction(async tx => {
+async function placeOrder(input: any, buyer: any | null, request: FastifyRequest, guestEmail?: string) {
+  const key = z.string().uuid().safeParse(input.checkout_key);
+  if (!key.success || !Number.isSafeInteger(input.total_grosz)) throw new OrderFlowError(409, 'checkout_quote_changed');
+  const itemId = input.item_id;
+  const { order, created } = await prisma.$transaction(async tx => {
     const item = await byPublicId(tx.item, itemId, { seller: true });
     if (!item) throw Object.assign(new Error('not_found'), { statusCode: 404 });
+    const prior = await tx.order.findUnique({ where: { checkoutKey: key.data }, include: orderDetails });
+    if (prior) {
+      if (prior.itemId !== item.id || prior.buyerId !== (buyer?.id ?? null) || prior.guestEmail !== (guestEmail ?? null)) throw new OrderFlowError(409, 'checkout_conflict');
+      return { order: prior, created: false };
+    }
     if (item.type !== 'LISTING' || item.status !== 'AVAILABLE') throw Object.assign(new Error('item_unavailable'), { statusCode: 409 });
     if (buyer && item.sellerId === buyer.id) throw Object.assign(new Error('self_purchase_not_allowed'), { statusCode: 409 });
     const quantity = Number(input.quantity ?? 1);
     if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) throw Object.assign(new Error('invalid_quantity'), { statusCode: 400 });
     if (item.quantity < quantity) throw Object.assign(new Error('item_unavailable'), { statusCode: 409 });
-    const shippingMethod = ['courier', 'pickup'].includes(input.shipping_method) ? input.shipping_method.toUpperCase() : 'PACZKOMAT';
+    const method = z.enum(['courier','paczkomat','pickup']).safeParse(input.shipping_method);
+    if (!method.success) throw new OrderFlowError(400, 'invalid_shipping_method');
+    const size = effectiveSize(item.workshop?.shipping_size, item.seller.shippingSize);
+    const fee = method.data === 'pickup' ? 0 : tariffs[size][method.data];
+    if (fee === null) throw new OrderFlowError(409, 'checkout_quote_changed');
+    if (method.data === 'courier' && ![input.shipping_address,input.shipping_city,input.shipping_postal].every(v => typeof v === 'string' && v.trim())) throw new OrderFlowError(400, 'shipping_address_required');
+    if (method.data === 'paczkomat' && !input.paczkomat_id?.trim()) throw new OrderFlowError(400, 'pickup_point_required');
+    const shippingMethod = method.data.toUpperCase() as 'PACZKOMAT' | 'COURIER' | 'PICKUP';
     const methods = availablePaymentMethods(item.seller);
     const allowed = methods.length ? methods : ['arrange'];
     if (!allowed.includes(input.payment_method)) throw new OrderFlowError(409, 'payment_method_unavailable');
     const amount = item.price.times(quantity);
+    const shippingCost = fee * quantity / 100;
+    const total = amount.plus(shippingCost);
+    if (!total.times(100).equals(input.total_grosz) || total.gte('10000000000')) throw new OrderFlowError(409, 'checkout_quote_changed');
     const reserved = await tx.item.updateMany({ where: { id: item.id, status: 'AVAILABLE', quantity: { gte: quantity } }, data: { quantity: { decrement: quantity }, ...(item.quantity === quantity ? { status: 'SOLD' } : {}) } });
     if (reserved.count !== 1) throw Object.assign(new Error('item_unavailable'), { statusCode: 409 });
-    return tx.order.create({ data: { itemId: item.id, buyerId: buyer?.id ?? null, guestEmail: guestEmail ?? null, buyerName: input.buyer_name || buyer?.fullName, buyerPhone: input.buyer_phone || buyer?.phone, quantity, amount, shippingCost: 0, totalAmount: amount, paymentMethod: input.payment_method, shippingMethod, shippingAddress: input.shipping_address || null, shippingCity: input.shipping_city || null, shippingPostal: input.shipping_postal || null, paczkomatId: input.paczkomat_id || null, notes: input.notes || null }, include: { item: { include: { seller: true } }, buyer: true } });
-  }, { isolationLevel: 'Serializable' }).catch(error => {
-    if (error?.code === 'P2034') throw Object.assign(new Error('item_unavailable'), { statusCode: 409 });
-    throw error;
+    const row = await tx.order.create({ data: { checkoutKey: key.data, shippingSize: size, status: 'CONFIRMED', itemId: item.id, buyerId: buyer?.id ?? null, guestEmail: guestEmail ?? null, buyerName: input.buyer_name || buyer?.fullName, buyerPhone: input.buyer_phone || buyer?.phone, quantity, amount, shippingCost, totalAmount: total, paymentMethod: input.payment_method, shippingMethod, shippingAddress: input.shipping_address || null, shippingCity: input.shipping_city || null, shippingPostal: input.shipping_postal || null, paczkomatId: input.paczkomat_id || null, notes: input.notes || null }, include: { item: { include: { seller: true } }, buyer: true } });
+    return {order: row.paymentMethod === 'arrange' ? row : await recordCheckoutInstructions(tx, row), created: true};
+  }, { isolationLevel: 'Serializable' }).catch(async error => {
+    if (error?.code !== 'P2034' && error?.code !== 'P2002') throw error;
+    const prior = await prisma.order.findUnique({ where: { checkoutKey: key.data }, include: orderDetails });
+    if (prior && (prior.itemId === itemId || prior.item.legacyId === itemId) &&
+        prior.buyerId === (buyer?.id ?? null) && prior.guestEmail === (guestEmail ?? null)) {
+      return { order: prior, created: false };
+    }
+    throw new OrderFlowError(409, 'item_unavailable');
   });
+  const instructions = receiptInstructions(order);
+  const number = (order.legacyId ?? order.id).slice(-8).toUpperCase();
+  const summary = order.item.title + ' · ' + order.totalAmount.toFixed(2).replace('.', ',') + ' zł';
+  let emailSent = Boolean(order.paymentEmailSentAt);
+  if (created) {
+    await sendMail(order.item.seller.email, 'Sprzedano: ' + order.item.title,
+      'Nowe zamówienie ' + number + '. ' + summary + '. ' + (instructions ? 'Po otrzymaniu przelewu potwierdź wpłatę w panelu sprzedaży.' : 'Podaj w panelu dane do zapłaty za to zamówienie.') + ' https://dzikitarg.pl/MySales')
+      .catch(error => request.log.error(error, 'Seller order notification failed'));
+  }
+  if (guestEmail && instructions) {
+    const delivered = await deliverGuestInstructions(order, request.log);
+    emailSent = Boolean(delivered.paymentEmailSentAt);
+  } else if (guestEmail && created) {
+    emailSent = await sendMail(guestEmail, 'Zamówienie ' + number + ' — dzikitarg.pl',
+      summary + '. Zamówienie zostało złożone. Sprzedawca prześle dane do wpłaty e-mailem.').then(() => true, error => { request.log.error(error, 'Guest order notification failed'); return false; });
+  }
+  return { ...serialize('Order', order), payment_instructions: instructions, email_sent: emailSent };
+
 }
 
 async function createEntity(name: EntityName, input: any, request: FastifyRequest) {
@@ -149,7 +192,7 @@ async function createEntity(name: EntityName, input: any, request: FastifyReques
   if (name === 'ChatMessage') { const live = await byPublicId(prisma.liveAuction, input.live_auction_id); if (!live) throw Object.assign(new Error('not_found'), { statusCode: 404 }); return prisma.chatMessage.create({ data: { liveAuctionId: live.id, senderId: user.id, senderName: user.fullName, senderEmail: user.email, message: String(input.message ?? '').slice(0, 2000), type: input.type === 'price_offer' ? 'PRICE_OFFER' : 'MESSAGE' }, include: { liveAuction: true } }); }
   if (name === 'Message') { const item = await byPublicId(prisma.item, input.item_id); const receiver = await userByEmail(input.receiver_email); if (!item || !receiver) throw Object.assign(new Error('not_found'), { statusCode: 404 }); if (input.similar_request && (item.status !== 'SOLD' || !item.workshop?.repeat || item.sellerId !== receiver.id || item.sellerId === user.id)) throw Object.assign(new Error('similar_request_unavailable'), {statusCode:409}); return prisma.message.create({ data: { itemId: item.id, senderId: user.id, receiverId: receiver.id, message: String(input.message ?? '').slice(0, 5000), imageUrl: input.image_url || null, fileUrl: input.file_url || null, fileName: input.file_name || null, proposedPrice: input.proposed_price == null ? null : Number(input.proposed_price), type: input.type === 'price_offer' ? 'PRICE_OFFER' : 'MESSAGE' }, include: { item: true, sender: true, receiver: true } }); }
   if (name === 'Order') {
-    return reserveOrder(input.item_id, user, input);
+    return placeOrder(input, user, request);
   }
   if (name === 'UserReview') { const subject = await userByEmail(input.role === 'buyer_reviews_seller' ? input.seller_email : input.buyer_email); if (!subject) throw Object.assign(new Error('not_found'), { statusCode: 404 }); const order = input.order_id ? await byPublicId(prisma.order, input.order_id) : null; return prisma.userReview.create({ data: { orderId: order?.id, sellerId: input.seller_email ? (await userByEmail(input.seller_email))?.id : null, buyerId: input.buyer_email ? (await userByEmail(input.buyer_email))?.id : null, reviewerId: user.id, subjectId: subject.id, role: input.role, rating: Math.max(1, Math.min(5, Number(input.rating))), comment: input.comment || null }, include: { order: true, reviewer: true, subject: true } }); }
   if (['PromoCode','SiteBanner','LiveAuction','PromotePayment'].includes(name)) requireAdmin(user);
@@ -216,7 +259,7 @@ export async function registerEntityRoutes(app: FastifyInstance) {
     const parsed = z.object({
       item_id: z.string().min(1), buyer_name: z.string().trim().min(2).max(160),
       buyer_email: z.string().trim().email().max(320), buyer_phone: z.string().trim().min(6).max(50),
-      quantity: z.number().int().min(1).max(100), payment_method: z.enum(['blik', 'transfer', 'arrange']),
+      checkout_key: z.string().uuid(), total_grosz: z.number().int().nonnegative(), quantity: z.number().int().min(1).max(100), payment_method: z.enum(['blik', 'transfer', 'arrange']),
       shipping_method: z.enum(['paczkomat', 'courier', 'pickup']),
       shipping_address: z.string().max(300).optional(), shipping_city: z.string().max(120).optional(),
       shipping_postal: z.string().max(30).optional(), paczkomat_id: z.string().max(80).optional(),
@@ -226,15 +269,8 @@ export async function registerEntityRoutes(app: FastifyInstance) {
     const input = parsed.data;
     if (input.shipping_method === 'courier' && (!input.shipping_address || !input.shipping_city || !input.shipping_postal)) return reply.code(400).send({ error: 'shipping_address_required' });
     if (input.shipping_method === 'paczkomat' && !input.paczkomat_id) return reply.code(400).send({ error: 'pickup_point_required' });
-    const order = await reserveOrder(input.item_id, null, input, input.buyer_email.toLowerCase());
-    const subject = `Zamówienie ${order.id.slice(-8).toUpperCase()} — dzikitarg.pl`;
-    const details = `${input.quantity} × ${order.item.title}\nKwota za przedmioty: ${Number(order.totalAmount).toFixed(2)} zł\nDostawa: ${input.shipping_method}\nKupujący: ${input.buyer_name}, ${input.buyer_email}, ${input.buyer_phone}`;
-    const sent = await Promise.allSettled([
-      sendMail(input.buyer_email, subject, `Otrzymaliśmy Twoje zamówienie. Po akceptacji wyślemy Ci pełną kwotę z dostawą i dane do płatności.\n\n${details}`),
-      sendMail(order.item.seller.email, `Nowe ${subject}`, `Masz nowe zamówienie bez konta kupującego. W panelu sprzedaży zatwierdź koszt dostawy i zaakceptuj zamówienie.\n\n${details}`),
-    ]);
-    sent.forEach(result => { if (result.status === 'rejected') request.log.error(result.reason, 'Guest order email failed'); });
-    return reply.code(201).send({ id: order.id, email_sent: sent[0].status === 'fulfilled' });
+    const receipt = await placeOrder(input, null, request, input.buyer_email.toLowerCase());
+    return reply.code(201).send(receipt);
   });
   app.get('/api/entities/:entity', async (request, reply) => {
     const name = entityName.parse((request.params as any).entity);
@@ -251,7 +287,7 @@ export async function registerEntityRoutes(app: FastifyInstance) {
   app.post('/api/entities/:entity', { onRequest: app.csrfProtection }, async (request, reply) => {
     const name = entityName.parse((request.params as any).entity);
     const row = await createEntity(name, z.record(z.any()).parse(request.body), request);
-    return reply.code(201).send(serialize(name, row));
+    return reply.code(201).send(name === 'Order' ? row : serialize(name, row));
   });
   app.patch('/api/entities/:entity/:id', { onRequest: app.csrfProtection }, async (request) => {
     const name = entityName.parse((request.params as any).entity); const id = z.string().min(1).parse((request.params as any).id);

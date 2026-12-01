@@ -1,3 +1,4 @@
+import { formatGrosz, tariffs, effectiveSize } from '../../server/shipping';
 import React, { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -13,14 +14,14 @@ import { Label } from '@/components/ui/label';
 import { motion } from 'framer-motion';
 
 const shippingMethods = [
-  { id: 'paczkomat', label: 'Paczkomat', icon: Package, desc: 'Odbiór 24/7 z paczkomatu', note: 'Sprzedawca poda koszt przy akceptacji zamówienia' },
-  { id: 'courier', label: 'Kurier', icon: Truck, desc: 'Dostawa na adres domowy', note: 'Sprzedawca poda koszt przy akceptacji zamówienia' },
-  { id: 'pickup', label: 'Odbiór osobisty', icon: User, desc: 'Po uzgodnieniu ze sprzedawcą', price: 'Bezpłatnie' },
+  { id: 'paczkomat', label: 'Paczkomat', icon: Package, desc: 'Odbiór 24/7 z paczkomatu' },
+  { id: 'courier', label: 'Kurier', icon: Truck, desc: 'Dostawa na adres domowy' },
+  { id: 'pickup', label: 'Odbiór osobisty', icon: User, desc: 'Po uzgodnieniu ze sprzedawcą' },
 ];
 
 const paymentMethods = [
-  { id: 'blik', label: 'BLIK na telefon', icon: Smartphone, desc: 'Dane do płatności otrzymasz od sprzedawcy' },
-  { id: 'transfer', label: 'Przelew bankowy', icon: CreditCard, desc: 'Dane do przelewu otrzymasz od sprzedawcy' },
+  { id: 'blik', label: 'BLIK na telefon', icon: Smartphone, desc: 'Przelew na numer telefonu sprzedawcy' },
+  { id: 'transfer', label: 'Przelew bankowy', icon: CreditCard, desc: 'Przelew na rachunek sprzedawcy' },
 ];
 
 export default function Checkout() {
@@ -37,7 +38,7 @@ function OrderForm({ itemId }) {
     && window.history.state?.idx === fromProduct.index + 1;
   const queryClient = useQueryClient();
 
-  const [shippingMethod, setShippingMethod] = useState('paczkomat');
+  const [preferredShipping, setShippingMethod] = useState('paczkomat');
   const [preferredMethod, setPreferredMethod] = useState('');
   const [receiptItem, setReceiptItem] = useState(null);
   useEffect(() => {
@@ -47,7 +48,8 @@ function OrderForm({ itemId }) {
     }
   }, [receiptItem]);
   const [guestEmailSent, setGuestEmailSent] = useState(true);
-  const [orderId, setOrderId] = useState('');
+  const [receipt, setReceipt] = useState(null);
+  const [checkoutKey] = useState(() => crypto.randomUUID());
   const [quantity, setQuantity] = useState(1);
   const [guest, setGuest] = useState({ name: '', email: '', terms: false, website: '' });
 
@@ -66,10 +68,17 @@ function OrderForm({ itemId }) {
   });
 
   const item = receiptItem || listing;
+  const size = effectiveSize(item?.shipping_size);
+  const fees = { ...tariffs[size], pickup: 0 };
+  const deliveries = shippingMethods.filter(method => fees[method.id] !== null);
+  const shippingMethod = deliveries.find(method => method.id === preferredShipping)?.id ?? deliveries[0].id;
+  const deliveryFee = fees[shippingMethod] * quantity;
+  const total = Math.round(Number(item?.price ?? 0) * 100) * quantity + deliveryFee;
+  const quote = { checkout_key: checkoutKey, total_grosz: total };
   const availableMethods = paymentMethods.filter(method => item?.available_payment_methods?.includes(method.id));
   const selectedMethod = availableMethods.find(method => method.id === preferredMethod) ?? availableMethods[0];
   const paymentMethod = selectedMethod?.id ?? 'arrange';
-  const paymentLabel = selectedMethod?.label ?? 'Sprzedawca poda dane przy akceptacji';
+  const paymentLabel = selectedMethod?.label ?? 'Sprzedawca prześle dane do wpłaty';
 
   const { data: user, isLoading: userLoading } = useQuery({
     queryKey: ['currentUser'],
@@ -100,51 +109,32 @@ function OrderForm({ itemId }) {
   const sendRequest = useMutation({
     mutationFn: async () => {
       if (!user) return base44.orders.guest({
-        item_id: itemId, buyer_name: guest.name.trim(), buyer_email: guest.email.trim(),
+        ...quote, item_id: itemId, buyer_name: guest.name.trim(), buyer_email: guest.email.trim(),
         buyer_phone: formData.phone.trim(), quantity, payment_method: paymentMethod,
         shipping_method: shippingMethod, shipping_address: shippingMethod === 'courier' ? formData.address.trim() : '',
         shipping_city: shippingMethod === 'courier' ? formData.city.trim() : '',
         shipping_postal: shippingMethod === 'courier' ? formData.postal.trim() : '',
         paczkomat_id: shippingMethod === 'paczkomat' ? formData.paczkomatId.trim() : '', terms_accepted: guest.terms, website: guest.website,
       });
-      const selectedShippingLabel = shippingMethods.find(s => s.id === shippingMethod)?.label || shippingMethod;
-
-      let shippingDetails = `Metoda wysyłki: ${selectedShippingLabel}\n`;
-      if (shippingMethod === 'paczkomat') shippingDetails += `Numer paczkomatu: ${formData.paczkomatId}\n`;
-      if (shippingMethod === 'courier') {
-        shippingDetails += `Adres: ${formData.address}, ${formData.postal} ${formData.city}\n`;
-      }
-      if (formData.phone) shippingDetails += `Telefon: ${formData.phone}\n`;
-      shippingDetails += `Metoda płatności: ${paymentLabel}`;
-
-      const order = await base44.entities.Order.create({
-        item_id: itemId,
+      return base44.entities.Order.create({
+        ...quote, item_id: itemId,
         buyer_email: user.email,
         buyer_name: user.shipping_name || user.full_name,
         buyer_phone: formData.phone,
         quantity,
         payment_method: paymentMethod,
-        payment_status: 'pending',
-        status: 'pending',
         shipping_method: shippingMethod,
         shipping_address: shippingMethod === 'courier' ? formData.address : '',
         shipping_city: shippingMethod === 'courier' ? formData.city : '',
         shipping_postal: shippingMethod === 'courier' ? formData.postal : '',
         paczkomat_id: shippingMethod === 'paczkomat' ? formData.paczkomatId : '',
       });
-      await base44.entities.Message.create({
-        item_id: itemId, sender_email: user.email, sender_name: user.full_name,
-        receiver_email: item.created_by,
-        message: `Zamówienie ${order.id.slice(-8).toUpperCase()}: ${quantity} × "${item.title}".\n\n${shippingDetails}`,
-        type: 'message'
-      }).catch(() => {});
-      return order;
     },
     onError: error => {
-      if (error.message === 'payment_method_unavailable') refetch();
+      if (['payment_method_unavailable','checkout_quote_changed'].includes(error.message)) refetch();
     },
     onSuccess: result => {
-      setOrderId(result.id);
+      setReceipt(result);
       if (!user) setGuestEmailSent(result.email_sent);
       queryClient.invalidateQueries({ queryKey: ['item', itemId] });
       queryClient.invalidateQueries({ queryKey: ['items'] });
@@ -176,17 +166,26 @@ function OrderForm({ itemId }) {
     </section>;
   }
 
-  const subtotal = (Number(item.price) * quantity).toLocaleString('pl-PL') + ' zł';
+  const orderedQty = receipt?.quantity ?? quantity;
+  const goods = receipt ? Math.round(receipt.amount * 100) : Math.round(item.price * 100) * quantity;
+  const delivery = receipt?.shipping_method ?? shippingMethod;
+  const chargedFee = receipt ? Math.round(receipt.shipping_cost * 100) : deliveryFee;
+  const destination = receipt ? [receipt.shipping_address, [receipt.shipping_postal, receipt.shipping_city].filter(Boolean).join(' ')] : [formData.address, [formData.postal, formData.city].filter(Boolean).join(' ')];
+  const locker = receipt?.paczkomat_id ?? formData.paczkomatId;
+  const paidBy = receipt ? paymentMethods.find(method => method.id === receipt.payment_method)?.label ?? 'Sprzedawca prześle dane do wpłaty' : paymentLabel;
   const summary = <section className="checkout-summary">
     <h2>Podsumowanie zamówienia</h2>
     <p>{item.title}</p>
     <dl>
-      <div><dt>Wartość produktów</dt><dd>{quantity} × {Number(item.price).toLocaleString('pl-PL')} zł = {subtotal}</dd></div>
-      <div><dt>Sposób dostawy</dt><dd>{shippingMethods.find(method => method.id === shippingMethod).label}</dd></div>
-      {shippingMethod === 'courier' && formData.address && <div><dt>Adres dostawy</dt><dd>{[formData.address, [formData.postal, formData.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')}</dd></div>}
-      {shippingMethod === 'paczkomat' && formData.paczkomatId && <div><dt>Numer paczkomatu</dt><dd>{formData.paczkomatId}</dd></div>}
-      <div><dt>Koszt dostawy</dt><dd>{shippingMethod === 'pickup' ? 'Bezpłatnie' : 'Sprzedawca poda przy akceptacji'}</dd></div>
-      <div><dt>Metoda płatności</dt><dd>{paymentLabel}</dd></div>
+      <div><dt>Wartość produktów</dt><dd>{orderedQty} × {formatGrosz(receipt ? goods / orderedQty : Math.round(item.price * 100))} = {formatGrosz(goods)}</dd></div>
+      <div><dt>Sposób dostawy</dt><dd>{shippingMethods.find(method => method.id === delivery).label}</dd></div>
+      {delivery === 'courier' && destination[0] && <div><dt>Adres dostawy</dt><dd>{destination.filter(Boolean).join(', ')}</dd></div>}
+      {delivery === 'paczkomat' && locker && <div><dt>Numer paczkomatu</dt><dd>{locker}</dd></div>}
+      {delivery !== 'pickup' && orderedQty > 1 && <div><dt>Liczba paczek</dt><dd>{orderedQty} (po jednej na sztukę)</dd></div>}
+      <div><dt>Koszt dostawy</dt><dd>{formatGrosz(chargedFee)}</dd></div>
+      {delivery !== 'pickup' && <div><dt>Gabaryt InPost</dt><dd>{receipt?.shipping_size ?? size} · {orderedQty} × {formatGrosz(receipt ? chargedFee / orderedQty : fees[delivery])}</dd></div>}
+      <div><dt>Razem do zapłaty</dt><dd><strong>{formatGrosz(receipt ? Math.round(receipt.total_amount * 100) : total)}</strong></dd></div>
+      <div><dt>Metoda płatności</dt><dd>{paidBy}</dd></div>
     </dl>
   </section>;
 
@@ -201,42 +200,18 @@ function OrderForm({ itemId }) {
           <Check className="w-10 h-10 text-[#c4a77d]" />
         </motion.div>
         <h1 id="order-confirmed" tabIndex={-1} className="text-2xl font-bold text-[#f5f0e8] mb-2">Zamówienie złożone!</h1>
-        <p className="text-xs text-[#8b8580] mb-2">Numer zamówienia: {orderId.slice(-8).toUpperCase()}</p>
-        <p className="text-[#8b8580] mb-1 text-sm">Twoje zamówienie oczekuje na zatwierdzenie przez sprzedawcę.</p>
-        {!user && <p className="text-[#8b8580] mb-3 text-sm">{guestEmailSent ? `Potwierdzenie wysłaliśmy na ${guest.email}.` : 'Nie udało się wysłać potwierdzenia e-mail. Zapisz numer zamówienia i skontaktuj się z obsługą.'}</p>}
+        <p className="text-xs text-[#8b8580] mb-2">Numer zamówienia: {receipt.id.slice(-8).toUpperCase()}</p>
+        <p className="text-[#8b8580] mb-1 text-sm">Przedmiot został zamówiony.</p>
+        {!user && <p className="text-[#8b8580] mb-3 text-sm">{guestEmailSent ? `Potwierdzenie wysłaliśmy na ${guest.email}.` : 'Zapisz numer zamówienia. Jeśli potwierdzenie nie dotrze e-mailem, skontaktuj się z obsługą.'}</p>}
 
         {summary}
 
-        {/* Status info */}
-        <div className="w-full max-w-sm bg-[#2d2a26] rounded-2xl p-5 mb-5 text-left space-y-4 border border-[#c4a77d]/20">
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-full bg-[#c4a77d]/20 flex items-center justify-center flex-shrink-0 mt-0.5">
-              <span className="text-[#c4a77d] text-xs font-bold">1</span>
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-[#f5f0e8]">Czeka na zatwierdzenie</p>
-              <p className="text-xs text-[#8b8580]">Sprzedawca musi potwierdzić dostępność przedmiotu i zaakceptować Twoje zgłoszenie.</p>
-            </div>
-          </div>
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-full bg-[#3d3a35] flex items-center justify-center flex-shrink-0 mt-0.5">
-              <span className="text-[#8b8580] text-xs font-bold">2</span>
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-[#f5f0e8]">Ustalenie płatności</p>
-              <p className="text-xs text-[#8b8580]">Po akceptacji otrzymasz kwotę z dostawą i dane do płatności {user ? 'w wiadomościach' : 'e-mailem'}.</p>
-            </div>
-          </div>
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-full bg-[#3d3a35] flex items-center justify-center flex-shrink-0 mt-0.5">
-              <span className="text-[#8b8580] text-xs font-bold">3</span>
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-[#f5f0e8]">{shippingMethod === 'pickup' ? 'Odbiór osobisty' : 'Wysyłka'}</p>
-              <p className="text-xs text-[#8b8580]">{shippingMethod === 'pickup' ? 'Termin odbioru uzgodnisz ze sprzedawcą.' : 'Po zaksięgowaniu płatności sprzedawca wyśle przedmiot.'}</p>
-            </div>
-          </div>
-        </div>
+        <section className="w-full max-w-sm p-4 text-left">
+          <h2 className="font-semibold">Dane do wpłaty</h2>
+          {receipt.payment_instructions
+            ? <p className="whitespace-pre-line select-text">{receipt.payment_instructions}</p>
+            : <p>Sprzedawca prześle dane do wpłaty {user ? 'w wiadomości na Dziki Targ' : 'na podany adres e-mail'}. Kwota zamówienia jest już ustalona.</p>}
+        </section>
 
         {sellerInfo?.phone && sellerInfo.show_phone !== false && (
           <div className="w-full max-w-sm bg-[#2d2a26] rounded-xl p-3 mb-5 flex items-center gap-3 text-left">
@@ -315,7 +290,7 @@ function OrderForm({ itemId }) {
         </h2>
 
         <div className="space-y-2">
-          {shippingMethods.map(method => {
+          {deliveries.map(method => {
             const Icon = method.icon;
             return (
               <button
@@ -333,14 +308,11 @@ function OrderForm({ itemId }) {
                 <div className="text-left flex-1">
                   <div className="flex items-center gap-2">
                     <p className="font-semibold text-[#f5f0e8] text-sm">{method.label}</p>
-                    {method.price && (
-                      <span className="text-xs font-bold text-[#c4a77d]">{method.price}</span>
+                    {(
+                      <span className="text-xs font-bold text-[#c4a77d]">{formatGrosz(fees[method.id] * quantity)}</span>
                     )}
                   </div>
                   <p className="text-xs text-[#8b8580]">{method.desc}</p>
-                  {method.note && shippingMethod === method.id && (
-                    <p className="text-xs text-[#c4a77d]/70 mt-1 italic">{method.note}</p>
-                  )}
                 </div>
                 {shippingMethod === method.id && (
                   <div className="w-5 h-5 rounded-full bg-[#c4a77d] flex items-center justify-center flex-shrink-0">
@@ -415,7 +387,7 @@ function OrderForm({ itemId }) {
           Metoda płatności
         </h2>
         <div className="space-y-2">
-          {!selectedMethod && <p className="text-sm">Możesz złożyć zamówienie teraz. Po akceptacji sprzedawca przekaże Ci numer do BLIK lub konto do przelewu.</p>}
+          {!selectedMethod && <p className="text-sm">Możesz zamówić teraz. Sprzedawca poda numer do wpłaty osobno – łączna kwota jest już ustalona.</p>}
           {availableMethods.map(method => {
             const Icon = method.icon;
             return (
@@ -448,7 +420,7 @@ function OrderForm({ itemId }) {
         {summary}
         <div className="bg-[#2d2a26] rounded-xl p-3">
           <p className="text-xs text-[#8b8580]">
-            Po akceptacji zamówienia dostaniesz pełną kwotę i dane do płatności {user ? 'w wiadomościach' : 'e-mailem'}.
+            {selectedMethod ? 'Dane do przelewu zobaczysz od razu po zamówieniu.' : 'Dane do wpłaty prześle sprzedawca.'}
           </p>
         </div>
 
@@ -460,10 +432,10 @@ function OrderForm({ itemId }) {
           {sendRequest.isPending ? (
             <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
           ) : (
-            'Złóż zamówienie'
+            <><span>Zamawiam z obowiązkiem zapłaty</span>{' · '}{formatGrosz(total)}</>
           )}
         </Button>
-        {sendRequest.isError && <p role="alert" className="text-sm text-[#c23a3a]">{sendRequest.error?.message === 'payment_method_unavailable' ? 'Sprzedawca zmienił dostępne metody płatności. Sprawdź wybór i złóż zamówienie ponownie.' : sendRequest.error?.message === 'item_unavailable' ? 'Wybrana liczba sztuk nie jest już dostępna. Odśwież stronę.' : 'Nie udało się złożyć zamówienia. Sprawdź dane i spróbuj ponownie.'}</p>}
+        {sendRequest.isError && <p role="alert" className="text-sm text-[#c23a3a]">{sendRequest.error?.message === 'checkout_quote_changed' ? 'Cena lub dostawa uległa zmianie. Sprawdź aktualną kwotę i zamów ponownie.' : sendRequest.error?.message === 'payment_method_unavailable' ? 'Sprzedawca zmienił dostępne metody płatności. Sprawdź wybór i złóż zamówienie ponownie.' : sendRequest.error?.message === 'item_unavailable' ? 'Wybrana liczba sztuk nie jest już dostępna. Odśwież stronę.' : 'Nie udało się złożyć zamówienia. Sprawdź dane i spróbuj ponownie.'}</p>}
       </form>
     </div>
   );

@@ -1,3 +1,4 @@
+import { formatGrosz, parcelSizes, tariffs } from '../../server/shipping';
 import { SupportGuide } from '@/components/storefront/ReadingPages';
 import { prototypeSite } from '@/lib/productPath';
 import React from 'react';
@@ -19,7 +20,7 @@ function RichText({ text }) {
 const sections = [
   {
     title: 'Jak wygląda zakup na dzikitarg.pl?',
-    body: "dzikitarg.pl jest marketplace'em, który łączy kupujących z niezależnymi twórcami.\n\nKażdy produkt jest oferowany przez konkretnego sprzedawcę. Jeśli sprzedawca dodał metody płatności, wybierzesz jedną z nich przy zakupie. W pozostałych przypadkach sprzedawca poda metodę przy akceptacji zamówienia. Po akceptacji otrzymasz pełną kwotę z dostawą i dane do przelewu w wiadomościach, a przy zakupie bez konta — e-mailem.",
+    body: "dzikitarg.pl jest marketplace'em, który łączy kupujących z niezależnymi twórcami.\n\nKażdy produkt jest oferowany przez konkretnego sprzedawcę. Kupujący wybiera dostawę i widzi pełną kwotę przed zakupem. Po zamówieniu otrzymuje dane do przelewu na konto lub telefon BLIK. Jeśli sprzedawca nie zapisał danych płatniczych, prześle je osobno. Gość otrzymuje informacje e-mailem.",
   },
   {
     title: 'Płatność',
@@ -27,7 +28,15 @@ const sections = [
   },
   {
     title: 'Wysyłka',
-    body: "Za przygotowanie produktu, jego odpowiednie zapakowanie oraz przekazanie przesyłki przewoźnikowi odpowiada sprzedający.\n\nSposób dostawy wybierasz przy składaniu zamówienia. Sprzedawca podaje koszt wysyłki przy akceptacji. Odbiór osobisty jest bezpłatny.\n\nW przypadku zakupu produktów od różnych twórców zamówienia mogą być wysyłane w osobnych przesyłkach.",
+    body: "Za przygotowanie produktu, jego odpowiednie zapakowanie oraz przekazanie przesyłki przewoźnikowi odpowiada sprzedający.\n\nSposób dostawy wybierasz przy składaniu zamówienia. Cena nadania InPost zależy od gabarytu zapakowanego przedmiotu. Każda sztuka jest nadawana osobno. Odbiór osobisty jest bezpłatny.\n\nW przypadku zakupu produktów od różnych twórców zamówienia mogą być wysyłane w osobnych przesyłkach.",
+  },
+  {
+    title: 'Cennik dostawy InPost',
+    body: parcelSizes.filter(size => size !== 'pickup_only').map(size => {
+      const rate = tariffs[size];
+      return '* ' + size + ' · do ' + rate.dimensions + ', ' + rate.kg + ' kg · ' +
+        (rate.paczkomat === null ? '' : 'Paczkomat ' + formatGrosz(rate.paczkomat) + ' · ') + 'kurier ' + formatGrosz(rate.courier);
+    }).join('\n') + '\n\nCeny brutto za jedną paczkę krajową. Rozmiar oznacza maksymalne wymiary zapakowanej sztuki. XS wymaga nadania przez InPost Mobile, a D przez Manager Paczek. Odbiór osobisty jest bezpłatny.',
   },
   {
     title: 'Uszkodzenie lub zaginięcie przesyłki',
