@@ -5,17 +5,18 @@ import { prisma } from './db.js';
 import { currentUser, sendMail } from './auth.js';
 
 export async function registerFunctionRoutes(app: FastifyInstance) {
+  app.get('/api/inpost/geowidget', async () => ({ publicToken: process.env.INPOST_GEOWIDGET_PUBLIC_TOKEN?.trim() || null }));
   app.post('/api/functions/getInpostPoints', { onRequest: app.csrfProtection, config: { rateLimit: { max: 30, timeWindow: '10 minutes' } } }, async (request, reply) => {
     const { lat, lng } = z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) }).parse(request.body);
-    const query = `[out:json][timeout:15];(node["amenity"="parcel_locker"](around:12000,${lat},${lng});node["parcel_locker"](around:12000,${lat},${lng}););out center 100;`;
+    const query = `[out:json][timeout:15];(node["amenity"="parcel_locker"]["brand"~"InPost",i]["ref"](around:6000,${lat},${lng});node["amenity"="parcel_locker"]["operator"~"InPost",i]["ref"](around:6000,${lat},${lng}););out center 100;`;
     const response = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'dzikitarg.pl/1.0' }, body: new URLSearchParams({ data: query }), signal: AbortSignal.timeout(20_000) });
     if (!response.ok) return reply.code(502).send({ error: 'points_provider_unavailable' });
     const payload = await response.json() as { elements?: Array<{ id: number, lat?: number, lon?: number, tags?: Record<string,string> }> };
     const items = (payload.elements ?? []).map(point => ({
-      id: String(point.id), name: point.tags?.ref || point.tags?.name || `Punkt ${point.id}`, lat: point.lat, lng: point.lon,
+      id: String(point.id), name: point.tags?.ref?.trim().toUpperCase(), lat: point.lat, lng: point.lon,
       address: [point.tags?.['addr:street'], point.tags?.['addr:housenumber'], point.tags?.['addr:city']].filter(Boolean).join(' '),
       operator: point.tags?.operator || point.tags?.brand || null,
-    })).filter(point => point.lat != null && point.lng != null);
+    })).filter(point => point.lat != null && point.lng != null && point.name && /^[A-Z0-9-]{3,30}$/.test(point.name));
     return { data: { items } };
   });
   app.post('/api/functions/generateAltText', { onRequest: app.csrfProtection }, async (_request, reply) => reply.code(503).send({ error: 'ai_feature_disabled' }));

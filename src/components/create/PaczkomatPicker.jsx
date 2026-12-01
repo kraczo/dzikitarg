@@ -1,11 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import InpostGeowidget from './InpostGeowidget';
 import { Check, X, Map, Loader2 } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { base44 } from '@/api/base44Client';
 
-delete L.Icon.Default.prototype._getIconUrl;
 
 const redIcon = new L.DivIcon({
   className: '',
@@ -31,6 +32,19 @@ function RecenterMap({ lat, lng }) {
 
 export default function PaczkomatPicker({ value, onChange, userCity, id }) {
   const [showMap, setShowMap] = useState(false);
+  const [selectedPoint, setSelectedPoint] = useState(null);
+  const config = useQuery({
+    queryKey: ['inpostGeowidget'],
+    queryFn: async () => {
+      const response = await fetch('/api/inpost/geowidget', { signal: AbortSignal.timeout(6000) });
+      if (!response.ok) throw new Error('inpost_config_unavailable');
+      return response.json();
+    },
+    enabled: showMap,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const useLocalMap = showMap && config.isFetched && !config.data?.publicToken;
   const [points, setPoints] = useState([]);
   const [loading, setLoading] = useState(false);
   const [pointsError, setPointsError] = useState(false);
@@ -48,7 +62,7 @@ export default function PaczkomatPicker({ value, onChange, userCity, id }) {
 
   // Load points via backend (Overpass/OSM)
   useEffect(() => {
-    if (!showMap) return;
+    if (!useLocalMap) return;
     let active = true;
     setLoading(true);
     setPointsError(false);
@@ -58,22 +72,24 @@ export default function PaczkomatPicker({ value, onChange, userCity, id }) {
       .catch(() => { if (active) setPointsError(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [showMap, center]);
+  }, [useLocalMap, center]);
 
-  const handleSelectFromMap = (point) => {
+  const handleSelectFromMap = useCallback(point => {
+    const address = typeof point.address === 'string' ? point.address : [point.address?.line1, point.address?.line2].filter(Boolean).join(', ');
+    setSelectedPoint({ name: point.name, address });
     onChange(point.name);
     setShowMap(false);
-  };
+  }, [onChange]);
 
   return (
     <div className="space-y-2">
       {/* Input + buttons row */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <input
           type="text"
-          placeholder="Wpisz numer paczkomatu (np. WAW01A)"
+          placeholder="Np. WAW01A"
           id={id} required maxLength={80} value={value}
-          onChange={e => onChange(e.target.value.trim().toUpperCase())}
+          onChange={e => { setSelectedPoint(null); onChange(e.target.value.trim().toUpperCase()); }}
           className="min-w-0 flex-1 bg-[#2d2a26] border border-[#4d4a45] text-[#f5f0e8] rounded-xl px-3 py-2.5 text-sm placeholder:text-[#6b6560] focus:outline-none focus:border-[#c4a77d]"
         />
         <button
@@ -82,7 +98,7 @@ export default function PaczkomatPicker({ value, onChange, userCity, id }) {
           className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${showMap ? 'bg-[#c4a77d] text-[#1a1a1a]' : 'bg-[#2d2a26] text-[#c4a77d] border border-[#4d4a45] hover:border-[#c4a77d]'}`}
         >
           <Map className="w-4 h-4" />
-          Mapa
+          Wybierz na mapie
         </button>
         {value && (
           <button type="button" aria-label="Wyczyść" onClick={() => onChange('')} className="p-2.5 rounded-xl bg-[#2d2a26] border border-[#4d4a45] hover:border-red-500 transition-colors">
@@ -95,19 +111,14 @@ export default function PaczkomatPicker({ value, onChange, userCity, id }) {
       {value && (
         <div className="flex items-center gap-2 text-sm text-[#c4a77d] bg-[#c4a77d]/10 rounded-lg px-3 py-2">
           <Check className="w-4 h-4" />
-          <span>Wybrany paczkomat: <strong>{value}</strong></span>
+          <span>Punkt InPost: <strong>{value}</strong>{selectedPoint?.name === value && selectedPoint.address && <span className="block">{selectedPoint.address}</span>}</span>
         </div>
       )}
 
-      {/* Hint */}
-      {!value && !showMap && (
-        <p className="text-[#6b6560] text-xs px-1">
-          Wpisz numer ręcznie lub kliknij <span className="text-[#c4a77d]">Mapa</span> i wybierz punkt.
-        </p>
-      )}
-
-      {/* Map panel */}
-      {showMap && (
+      {showMap && !config.isFetched && <p role="status">Ładowanie mapy InPost…</p>}
+      {showMap && config.data?.publicToken && <InpostGeowidget token={config.data.publicToken}
+        onSelect={handleSelectFromMap} onClose={() => setShowMap(false)} />}
+      {useLocalMap && (
         <div className="rounded-xl overflow-hidden border border-[#3d3a35]">
           <div className="bg-[#2d2a26] px-3 py-2 flex items-center justify-between">
             <span className="text-[#f5f0e8] text-xs flex items-center gap-1.5">
@@ -127,7 +138,7 @@ export default function PaczkomatPicker({ value, onChange, userCity, id }) {
           </button>
           <div style={{ height: '350px' }}>
             <MapContainer ref={setMap} center={[center.lat, center.lng]} zoom={14} style={{ height: '100%', width: '100%' }}>
-              <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+              <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' />
               <RecenterMap lat={center.lat} lng={center.lng} />
               {points.map(point => {
                 const lat = point.lat ?? point.location?.latitude;
@@ -143,6 +154,7 @@ export default function PaczkomatPicker({ value, onChange, userCity, id }) {
                       <div style={{ minWidth: '160px' }}>
                         <div style={{ fontSize: '15px', fontWeight: 'bold', color: '#c23a3a', marginBottom: '4px' }}>{point.name}</div>
                         {point.operator && <div>{point.operator}</div>}
+                        {typeof point.address === 'string' && <div>{point.address}</div>}
                         {typeof point.address === 'string' && <div>{point.address}</div>}
                         {point.address?.line1 && <div style={{ fontSize: '12px', color: '#333' }}>{point.address.line1}</div>}
                         {point.address?.line2 && <div style={{ fontSize: '11px', color: '#666', marginBottom: '6px' }}>{point.address.line2}</div>}
@@ -167,6 +179,7 @@ export default function PaczkomatPicker({ value, onChange, userCity, id }) {
           )}
         </div>
       )}
+      <p className="text-xs"><a href="https://inpost.pl/znajdz-paczkomat" target="_blank" rel="noopener noreferrer" className="underline">Znajdź punkt na stronie InPost</a> i wpisz jego kod ręcznie.</p>
     </div>
   );
 }

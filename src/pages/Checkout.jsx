@@ -1,5 +1,5 @@
 import { formatGrosz, tariffs, effectiveSize } from '../../server/shipping';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -14,7 +14,7 @@ import { Label } from '@/components/ui/label';
 import { motion } from 'framer-motion';
 
 const shippingMethods = [
-  { id: 'paczkomat', label: 'Paczkomat', icon: Package, desc: 'Odbiór 24/7 z paczkomatu' },
+  { id: 'paczkomat', label: 'Paczkomat', icon: Package, desc: 'Odbiór w wybranym punkcie InPost' },
   { id: 'courier', label: 'Kurier', icon: Truck, desc: 'Dostawa na adres domowy' },
   { id: 'pickup', label: 'Odbiór osobisty', icon: User, desc: 'Po uzgodnieniu ze sprzedawcą' },
 ];
@@ -60,6 +60,8 @@ function OrderForm({ itemId }) {
     postal: '',
     paczkomatId: '',
   });
+
+  const setPickupPoint = useCallback(code => setFormData(previous => ({ ...previous, paczkomatId: code })), []);
 
   const { data: listing, isLoading: loadingItem, isError: itemError, refetch } = useQuery({
     queryKey: ['item', itemId],
@@ -180,7 +182,7 @@ function OrderForm({ itemId }) {
       <div><dt>Wartość produktów</dt><dd>{orderedQty} × {formatGrosz(receipt ? goods / orderedQty : Math.round(item.price * 100))} = {formatGrosz(goods)}</dd></div>
       <div><dt>Sposób dostawy</dt><dd>{shippingMethods.find(method => method.id === delivery).label}</dd></div>
       {delivery === 'courier' && destination[0] && <div><dt>Adres dostawy</dt><dd>{destination.filter(Boolean).join(', ')}</dd></div>}
-      {delivery === 'paczkomat' && locker && <div><dt>Numer paczkomatu</dt><dd>{locker}</dd></div>}
+      {delivery === 'paczkomat' && locker && <div><dt>Kod punktu InPost</dt><dd>{locker}</dd></div>}
       {delivery !== 'pickup' && orderedQty > 1 && <div><dt>Liczba paczek</dt><dd>{orderedQty} (po jednej na sztukę)</dd></div>}
       <div><dt>Koszt dostawy</dt><dd>{formatGrosz(chargedFee)}</dd></div>
       {delivery !== 'pickup' && <div><dt>Gabaryt InPost</dt><dd>{receipt?.shipping_size ?? size} · {orderedQty} × {formatGrosz(receipt ? chargedFee / orderedQty : fees[delivery])}</dd></div>}
@@ -338,10 +340,10 @@ function OrderForm({ itemId }) {
 
         {shippingMethod === 'paczkomat' && (
           <div>
-            <Label htmlFor="locker" className="text-[#8b8580] text-sm mb-2 block">Numer paczkomatu *</Label>
+            <Label htmlFor="locker" className="text-[#8b8580] text-sm mb-2 block">Punkt odbioru InPost *</Label>
             <PaczkomatPicker id="locker"
               value={formData.paczkomatId}
-              onChange={(val) => setFormData(f => ({ ...f, paczkomatId: val }))}
+              onChange={setPickupPoint}
               userCity={user?.city}
             />
           </div>
