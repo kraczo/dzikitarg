@@ -52,8 +52,11 @@
   .language-menu{position:absolute;top:calc(100% + 8px);right:0;display:flex;gap:5px;padding:7px;border:1px solid var(--night-line, #d9cbbd);border-radius:24px;background:var(--night-surface, #fffaf3);box-shadow:0 8px 25px #3220171f;white-space:nowrap}
   .language-menu button[aria-checked=true]{border-color:var(--rust);box-shadow:0 0 0 2px #a957302e}
   .category-bar{height:48px;justify-content:space-between;gap:16px;border-top:1px solid var(--line)}
-  .category-bar :is(button,.studios-link){display:flex;align-items:center;gap:9px;font-size:12px;letter-spacing:1.25px;text-transform:uppercase;font-weight:600;height:100%;white-space:nowrap}
-  .category-bar :is(button,.studios-link) svg:first-child{width:19px;color:var(--night-accent, #8a5f40)}.category-bar button[aria-expanded=true]{color:var(--rust)}
+  .category-bar :is(button,a){display:flex;align-items:center;gap:9px;font-size:12px;letter-spacing:1.25px;text-transform:uppercase;font-weight:600;height:100%;white-space:nowrap}
+  .category-bar a svg:first-child{width:19px;color:var(--night-accent, #8a5f40)}.category-bar button[aria-expanded=true]{color:var(--rust)}
+  .category-choice{display:flex;align-items:center;height:100%;flex:none}
+  .category-choice button{justify-content:center;min-width:28px}
+  .category-choice a:hover{color:var(--rust)}
   .studios-link{padding-right:16px;border-right:1px solid var(--line)}
   .studios-link:hover,.studios-link[aria-current="page"]{color:var(--rust);text-decoration:underline;text-underline-offset:4px}
   .drop{position:absolute;top:100%;left:0;right:0;background:var(--night-surface, #fffaf1);border-block:1px solid var(--line);box-shadow:0 12px 25px #22150e24}
@@ -101,7 +104,7 @@
 @media(max-width:950px){.workshop .category-bar{overflow-x:auto}.workshop .offer-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.workshop .mast{gap:12px}}
 @media(max-width:700px){.workshop{
  .mast{height:auto;display:grid;grid-template-columns:20px minmax(0,1fr) auto auto auto;gap:6px;padding:13px 0 10px}.mast .brand-name{font-size:34px}.account span{display:none}.sell-button{font-size:12px;padding:8px 11px}.mast form{width:100%;grid-column:1/-1;grid-row:2;height:36px}.mast form button{padding:5px 12px;font-size:12px}.language-current{width:31px;height:31px;font-size:18px}
- .category-bar{height:41px;overflow:auto;scrollbar-width:none;gap:18px}.category-bar :is(button,.studios-link){font-size:10px;gap:4px}.category-bar :is(button,.studios-link) svg:first-child{width:15px}
+ .category-bar{height:41px;overflow:auto;scrollbar-width:none;gap:18px}.category-bar :is(button,a){font-size:10px;gap:4px}.category-bar a svg:first-child{width:15px}
  .drop-body{display:block;padding:12px 0}.drop-body h2{display:inline-block;margin:0 14px 4px 0;font-size:24px}.drop-body small{display:none}.sub-options{grid-template-columns:1fr 1fr}
  .cover-photo{height:auto;min-height:clamp(195px,53vw,270px);align-items:flex-end;padding-block:14px;background-image:linear-gradient(0deg,#201207ee,transparent 84%),url('/brand/pracownie/swiatlo.webp');background-position:72% center}.cover-copy{padding:0}.cover-copy h1{font-size:clamp(35px,9.8vw,48px);margin:6px 0}.cover-copy h1 br{display:none}.cover-copy em:before{content:' '}.cover-copy p{font-size:13px}.browse{font-size:12px;padding:9px 14px;margin-top:12px}
  .listing,.shelf{padding-block:24px}.listing-head,.shelf-head{align-items:center;margin-bottom:15px}.listing-head h2,.shelf h2{font-size:30px}.cover-photo+.listing{padding-top:16px}
@@ -121,17 +124,26 @@
 @media(pointer:coarse){.workshop .listable-tile .product-list-trigger{min-height:44px}}
 .workshop .listable-tile .product-list-trigger[data-saved] {color:var(--night-success, #375a40)}
 .workshop .product-list-trigger[data-saved] svg {fill:#dfebdc}
-.market-brand-logo {display:block;width:188px;height:auto;max-width:100%}
-.workshop .mast .brand-name {min-width:0}
-.workshop .market-foot .market-brand-logo {filter:brightness(0) invert(94%) sepia(12%)}
-.workshop .mast .market-brand-logo {width:210px}
+.market-brand-logo {display:block;width:116px;height:auto;max-width:100%}
+.workshop .mast .brand-name {display:block;min-width:0;width:116px;max-width:100%}
+.workshop .market-foot .brand-name {display:block;width:fit-content;max-width:100%}
+.brand-footer-picture {display:block}
+.workshop .market-foot .market-brand-logo,
+:root:not(.light) .legacy-brand-logo {filter:brightness(0) invert(94%) sepia(12%)}
+.legacy-brand-logo {width:84px}
+.onboard-brand-logo {width:116px;margin:0 auto 12px}
+
+@media(min-width:951px){
+  .brand-footer-picture .market-brand-logo {width:260px}
+  .workshop .market-foot .market-brand-logo,
+  :root:not(.light) .brand-footer-picture .legacy-brand-logo {filter:drop-shadow(0 0 1px #fff4dd) drop-shadow(0 0 1px #fff4dd)}
+}
 @media(max-width:700px){
   .workshop .mast {column-gap:6px}
-  .workshop .mast .market-brand-logo {width:clamp(132px,47vw,196px)}
+  .workshop .mast .brand-name {width:84px}
 }
 @media(min-width:701px) and (max-width:950px){
   .workshop .mast form {flex:1 1 160px;width:auto;min-width:140px}
-  .workshop .mast .market-brand-logo {width:clamp(172px,24vw,210px)}
 }
 
 @media (max-width: 374px) {

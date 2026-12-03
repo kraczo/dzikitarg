@@ -65,11 +65,7 @@ export default function OnboardingModal({ onComplete }) {
       <div className="flex-1 flex flex-col items-center justify-start px-5 py-8 max-w-sm mx-auto w-full">
 
         <div className="mb-6 text-center">
-          {prototypeSite ? <BrandLogo/> : <img
-            src="/brand/onboarding.jpg"
-            alt="dzikitarg.pl"
-            className="w-14 h-14 rounded-full object-cover mx-auto mb-3"
-          />}
+          <BrandLogo className={prototypeSite ? 'onboard-brand-logo' : 'onboard-brand-logo legacy-brand-logo'} />
           <h1 className="text-2xl font-bold text-[#f5f0e8]">Witaj na dzikitarg.pl!</h1>
           <p className="text-[#8b8580] text-sm mt-1">Uzupełnij profil, aby zacząć</p>
         </div>

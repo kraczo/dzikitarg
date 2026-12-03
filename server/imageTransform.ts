@@ -4,7 +4,14 @@ const imageFormats: Record<string, string> = {
   'image/jpeg': 'jpeg',
   'image/png': 'png',
   'image/webp': 'webp',
+  'image/heic': 'heic',
+  'image/heif': 'heic',
+  'image/avif': 'avif',
 };
+
+export function acceptsUpload(mimeType: string) {
+  return Object.hasOwn(imageFormats, mimeType) || mimeType === 'image/gif' || mimeType === 'application/pdf';
+}
 
 export async function transformUpload(data: Buffer, mimeType: string) {
   const format = imageFormats[mimeType];
@@ -15,7 +22,7 @@ export async function transformUpload(data: Buffer, mimeType: string) {
     const child = spawn(magick, [
       '-limit', 'thread', '2', '-limit', 'memory', '128MiB',
       '-limit', 'map', '256MiB', '-limit', 'area', '100MP',
-      `${format}:-`, '-auto-orient', '-resize', '1600x1600>',
+      `${format}:-[0]`, '-auto-orient', '-resize', '1600x1600>',
       '-strip', '-quality', '78', '-define', 'webp:method=4', 'webp:-',
     ], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, MAGICK_THREAD_LIMIT: '2' } });
     const chunks: Buffer[] = [];

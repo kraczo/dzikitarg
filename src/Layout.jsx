@@ -1,3 +1,4 @@
+import BrandLogo from '@/components/BrandLogo';
 import { prototypeSite as isPrototype } from '@/lib/productPath';
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -77,7 +78,7 @@ export default function Layout({ children, currentPageName }) {
       {currentPageName !== 'Home' && <header className="sticky top-0 z-40 bg-[#1a1a1a]/95 backdrop-blur-lg border-b border-[#3d3a35] px-4 py-3">
         <div className="flex items-center justify-between max-w-lg mx-auto">
           <Link to="/Home" className="flex items-center">
-            <span className="text-[#f5f0e8] font-black text-xl tracking-widest italic">dzikitarg.pl</span>
+            <BrandLogo className="legacy-brand-logo" />
           </Link>
         </div>
       </header>}

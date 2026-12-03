@@ -52,7 +52,7 @@ export function useProductSchema({ item, sellerInfo }) {
         seller: {
           '@type': 'Person',
           name: sellerInfo?.full_name || item.created_by || 'Sprzedawca',
-          url: prototypeSite ? window.location.origin + studioPath(sellerInfo,item.id) : item.created_by ? `https://dzikitarg.pl/SellerProfile?email=${item.created_by}` : undefined,
+          url: prototypeSite ? (sellerInfo?.has_public_studio ? window.location.origin + studioPath(sellerInfo) : undefined) : item.created_by ? `https://dzikitarg.pl/SellerProfile?email=${item.created_by}` : undefined,
         },
       },
     };

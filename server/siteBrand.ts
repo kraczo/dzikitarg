@@ -13,4 +13,4 @@ export function serviceOrigin(request: FastifyRequest) {
   return isPrototype(request) ? 'https://' + request.hostname : getConfig().PUBLIC_APP_URL;
 }
 
-export const serviceLogo = '/brand/dzikitarg/udostepnij.png';
+export const serviceLogo = '/brand/dzikitarg/udostepnij.png?v=dt-2';

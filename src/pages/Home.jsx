@@ -2,6 +2,8 @@ import { matchesListingCategory } from '../../server/listingCategories';
 import { prototypeSite as isPrototype } from '@/lib/productPath';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 
+import { useSearchParams } from 'react-router-dom';
+import { categories, catalogCategory } from '../components/storefront/catalog';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { ChevronLeft, ChevronRight, Sparkles, Star, TrendingUp } from 'lucide-react';
@@ -60,9 +62,12 @@ export default function Home() {
     base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
+  const [params] = useSearchParams();
+  const browseCategory = catalogCategory(params.get('kategoria'), params.get('typ'));
+  const categoryId = isPrototype && !params.has('kolekcja') && categories.includes(browseCategory) ? browseCategory.id : null;
   const { data: items = [], isLoading: itemsLoading, isError: itemsFailed, refetch: retryItems } = useQuery({
-    queryKey: ['items', ...(isPrototype ? ['storefront'] : [])],
-    queryFn: () => base44.entities.Item.list('-created_date', isPrototype ? 1000 : 200),
+    queryKey: ['items', ...(isPrototype ? ['storefront', categoryId] : [])],
+    queryFn: () => categoryId ? base44.catalog.categoryItems(categoryId) : base44.entities.Item.list('-created_date', isPrototype ? 1000 : 200),
     staleTime: 60_000,
   });
 
@@ -277,7 +282,7 @@ export default function Home() {
   };
 
   if (isPrototype) {
-    return <Storefront items={items} loading={itemsLoading} failed={itemsFailed} retry={retryItems}
+    return <Storefront categoryItems={Boolean(categoryId)} items={items} loading={itemsLoading} failed={itemsFailed} retry={retryItems}
       user={user} favorites={favoriteItemIds} favoriteCounts={favoritesCountMap} creators={creatorMap} />;
   }
 

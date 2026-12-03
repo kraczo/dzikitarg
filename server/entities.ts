@@ -1,3 +1,5 @@
+import { listingCategories, matchesListingCategory } from './listingCategories.js';
+import { hasStudioContent } from './studioContent.js';
 import { registerTrackingRetries, trackingLinks } from './shipmentTracking.js';
 import { effectiveSize, tariffs } from './shipping.js';
 import { availablePaymentMethods, deliverGuestInstructions, orderDetails, recordCheckoutInstructions, receiptInstructions, OrderFlowError, updateOrder } from './orderPayments.js';
@@ -10,7 +12,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { prisma } from './db.js';
 import { currentUser, sendMail } from './auth.js';
 import { canCreatePortfolio, getConfig } from './config.js';
-import { transformUpload } from './imageTransform.js';
+import { acceptsUpload, transformUpload } from './imageTransform.js';
 
 const names = ['User', 'Item', 'Auction', 'Bid', 'LiveAuction', 'ChatMessage', 'Message', 'Order', 'Portfolio', 'PromoCode', 'PromotePayment', 'SiteBanner', 'Favorite', 'UserFollow', 'UserReview'] as const;
 type EntityName = typeof names[number];
@@ -24,6 +26,13 @@ const portfolioDesignSchema = z.object({
   theme: z.enum(['studio', 'gallery', 'journal']).optional(),
   palette: z.enum(['clay', 'olive', 'indigo']).optional(),
 });
+
+function requireStudioContent(input: unknown) {
+  const content = z.object({bio:z.string().nullish(), images:z.array(z.string()).nullish()}).safeParse(input);
+  if (!content.success || !hasStudioContent(content.data)) {
+    throw Object.assign(new Error('studio_content_required'), {statusCode:400});
+  }
+}
 
 function portfolioDesign(input: unknown) {
   const result = portfolioDesignSchema.safeParse(input);
@@ -50,7 +59,7 @@ export function serializeItem(row: any) {
 function serialize(name: EntityName, row: any): Record<string, any> {
   const base = { id: publicId(row), created_date: date(row.createdAt), updated_date: date(row.updatedAt) };
   switch (name) {
-    case 'User': return { ...base, email: row.email, full_name: row.fullName, role: lower(row.role), status: lower(row.status), phone: row.phone, bio: row.bio, avatar_url: row.avatarUrl, address: row.address, city: row.city, province: row.province, postal_code: row.postalCode, notifications_enabled: row.notificationsEnabled, newsletter_enabled: row.newsletterEnabled, show_phone: row.showPhone, show_email: row.showEmail, portfolio_active: row.portfolioActive, user_type: row.userType, terms_accepted: row.termsAccepted, onboarding_done: row.onboardingDone };
+    case 'User': return { ...base, has_public_studio: hasStudioContent(row.portfolio), email: row.email, full_name: row.fullName, role: lower(row.role), status: lower(row.status), phone: row.phone, bio: row.bio, avatar_url: row.avatarUrl, address: row.address, city: row.city, province: row.province, postal_code: row.postalCode, notifications_enabled: row.notificationsEnabled, newsletter_enabled: row.newsletterEnabled, show_phone: row.showPhone, show_email: row.showEmail, portfolio_active: row.portfolioActive, user_type: row.userType, terms_accepted: row.termsAccepted, onboarding_done: row.onboardingDone };
     case 'Item': return serializeItem(row);
     case 'Auction': return { ...base, item_id: publicId(row.item), starting_price: num(row.startingPrice), current_bid: num(row.currentBid), bid_increment: num(row.bidIncrement), end_time: date(row.endTime), status: lower(row.status), winner_email: row.winner?.email ?? null, bid_count: row.bidCount, description: row.description };
     case 'Bid': return { ...base, auction_id: row.auction ? publicId(row.auction) : null, live_auction_id: row.liveAuction ? publicId(row.liveAuction) : row.liveAuctionId, item_id: row.item ? publicId(row.item) : null, bidder_email: row.bidder?.email, amount: num(row.amount), type: lower(row.type), description: row.description };
@@ -70,7 +79,7 @@ function serialize(name: EntityName, row: any): Record<string, any> {
 
 async function findPublic(name: EntityName) {
   switch (name) {
-    case 'User': return prisma.user.findMany({ where: { status: 'ACTIVE' } });
+    case 'User': return prisma.user.findMany({ where: { status: 'ACTIVE' }, include: { portfolio: { select: { bio:true, images:true } } } });
     case 'Item': return prisma.item.findMany({ where: { status: { not: 'ARCHIVED' } }, include: { seller: true, orders: saleOrders } });
     case 'Auction': return prisma.auction.findMany({ include: { item: true } });
     case 'Bid': return prisma.bid.findMany({ include: { auction: true, item: true, bidder: true } });
@@ -189,7 +198,7 @@ async function createEntity(name: EntityName, input: any, request: FastifyReques
   if (name === 'Item') return prisma.item.create({ data: { ...(input.workshop ? {workshop:workshopDetails(input.workshop)} : {}), sellerId: user.id, title: String(input.title ?? '').trim(), description: input.description || null, price: Number(input.price ?? 0), category: input.category || 'collectibles', subcategory: input.subcategory || null, tags: input.tags ?? [], era: input.era || null, style: input.style || null, condition: input.condition || null, status: 'AVAILABLE', images: input.images ?? [], negotiable: input.negotiable !== false, type: input.type === 'auction' ? 'AUCTION' : 'LISTING', city: input.city || null, province: input.province || null, lat: input.lat, lng: input.lng, quantity: z.coerce.number().int().min(1).max(10000).parse(input.quantity ?? 1) }, include: { seller: true } });
   if (name === 'Favorite') { const item = await byPublicId(prisma.item, input.item_id); if (!item) throw Object.assign(new Error('not_found'), { statusCode: 404 }); return prisma.favorite.upsert({ where: { userId_itemId: { userId: user.id, itemId: item.id } }, update: {}, create: { userId: user.id, itemId: item.id }, include: { user: true, item: true } }); }
   if (name === 'UserFollow') { const followed = await userByEmail(input.followed_email); if (!followed || followed.id === user.id) throw Object.assign(new Error('invalid_follow'), { statusCode: 400 }); return prisma.userFollow.upsert({ where: { followerId_followedId: { followerId: user.id, followedId: followed.id } }, update: {}, create: { followerId: user.id, followedId: followed.id }, include: { follower: true, followed: true } }); }
-  if (name === 'Portfolio') { if (!canCreatePortfolio(user)) throw Object.assign(new Error('portfolio_payment_required'), { statusCode: 403 }); return prisma.portfolio.create({ data: { ...portfolioDesign(input), artistId: user.id, bio: input.bio || null, images: input.images ?? [], instagram: input.instagram || null, website: input.website || null, styles: input.styles ?? [] }, include: { artist: true } }); }
+  if (name === 'Portfolio') { if (!canCreatePortfolio(user)) throw Object.assign(new Error('portfolio_payment_required'), { statusCode: 403 }); requireStudioContent(input); return prisma.portfolio.create({ data: { ...portfolioDesign(input), artistId: user.id, bio: input.bio || null, images: input.images ?? [], instagram: input.instagram || null, website: input.website || null, styles: input.styles ?? [] }, include: { artist: true } }); }
   if (name === 'Auction') { const item = await byPublicId(prisma.item, input.item_id); if (!item || (item.sellerId !== user.id && user.role !== 'ADMIN')) throw Object.assign(new Error('forbidden'), { statusCode: 403 }); return prisma.auction.create({ data: { itemId: item.id, startingPrice: Number(input.starting_price ?? item.price), currentBid: input.current_bid == null ? null : Number(input.current_bid), bidIncrement: Number(input.bid_increment ?? 10), endTime: new Date(input.end_time), status: input.status === 'active' ? 'ACTIVE' : 'UPCOMING', description: input.description || null }, include: { item: true } }); }
   if (name === 'Bid') return createBid(input, user);
   if (name === 'ChatMessage') { const live = await byPublicId(prisma.liveAuction, input.live_auction_id); if (!live) throw Object.assign(new Error('not_found'), { statusCode: 404 }); return prisma.chatMessage.create({ data: { liveAuctionId: live.id, senderId: user.id, senderName: user.fullName, senderEmail: user.email, message: String(input.message ?? '').slice(0, 2000), type: input.type === 'price_offer' ? 'PRICE_OFFER' : 'MESSAGE' }, include: { liveAuction: true } }); }
@@ -208,7 +217,7 @@ async function updateEntity(name: EntityName, id: string, input: any, request: F
   const user = await requireUser(request);
   if (name === 'Item') { const row = await byPublicId(prisma.item, id); if (!row) throw Object.assign(new Error('not_found'), { statusCode: 404 }); if (row.sellerId !== user.id && user.role !== 'ADMIN') throw Object.assign(new Error('forbidden'), { statusCode: 403 }); const data: any = {}; const map: Record<string,string> = { title:'title', description:'description', price:'price', category:'category', subcategory:'subcategory', tags:'tags', era:'era', style:'style', condition:'condition', images:'images', negotiable:'negotiable', promoted:'promoted', featured:'featured', city:'city', province:'province', lat:'lat', lng:'lng', quantity:'quantity' }; for (const [key, target] of Object.entries(map)) if (key in input) data[target] = input[key]; if ('quantity' in data) { data.quantity = z.coerce.number().int().min(0).max(10000).parse(data.quantity); if (row.type === 'LISTING' && row.status === 'SOLD' && data.quantity > 0) data.status = 'AVAILABLE'; } if ('workshop' in input) data.workshop = workshopDetails(input.workshop); if (input.status) data.status = String(input.status).toUpperCase(); return prisma.item.update({ where: { id: row.id }, data, include: { seller: true } }); }
   if (name === 'Auction') { const row = await byPublicId(prisma.auction, id, { item: true }); if (!row) throw Object.assign(new Error('not_found'), { statusCode: 404 }); if (row.item.sellerId !== user.id && user.role !== 'ADMIN') throw Object.assign(new Error('forbidden'), { statusCode: 403 }); const data: any = {}; if ('current_bid' in input) data.currentBid = Number(input.current_bid); if ('bid_count' in input) data.bidCount = Number(input.bid_count); if ('end_time' in input) data.endTime = new Date(input.end_time); if ('status' in input) data.status = String(input.status).toUpperCase(); if ('description' in input) data.description = input.description; return prisma.auction.update({ where: { id: row.id }, data, include: { item: true } }); }
-  if (name === 'Portfolio') { const row = await byPublicId(prisma.portfolio, id); if (!row) throw Object.assign(new Error('not_found'), { statusCode: 404 }); if (row.artistId !== user.id && user.role !== 'ADMIN') throw Object.assign(new Error('forbidden'), { statusCode: 403 }); return prisma.portfolio.update({ where: { id: row.id }, data: { ...portfolioDesign(input), ...('bio' in input ? { bio: input.bio } : {}), ...('images' in input ? { images: input.images } : {}), ...('instagram' in input ? { instagram: input.instagram } : {}), ...('website' in input ? { website: input.website } : {}), ...('styles' in input ? { styles: input.styles } : {}) }, include: { artist: true } }); }
+  if (name === 'Portfolio') { const row = await byPublicId(prisma.portfolio, id); if (!row) throw Object.assign(new Error('not_found'), { statusCode: 404 }); if (row.artistId !== user.id && user.role !== 'ADMIN') throw Object.assign(new Error('forbidden'), { statusCode: 403 }); requireStudioContent({ ...row, ...input }); return prisma.portfolio.update({ where: { id: row.id }, data: { ...portfolioDesign(input), ...('bio' in input ? { bio: input.bio } : {}), ...('images' in input ? { images: input.images } : {}), ...('instagram' in input ? { instagram: input.instagram } : {}), ...('website' in input ? { website: input.website } : {}), ...('styles' in input ? { styles: input.styles } : {}) }, include: { artist: true } }); }
   if (name === 'Order') return updateOrder(id, user, input, request.log);
   if (name === 'User') { if (publicId(user) !== id && user.id !== id) requireAdmin(user); const row = await byPublicId(prisma.user, id); if (!row) throw Object.assign(new Error('not_found'), { statusCode: 404 }); const data: any = {}; if (user.role === 'ADMIN') { if (input.role) data.role = String(input.role).toUpperCase(); if (input.status) data.status = String(input.status).toUpperCase(); } return prisma.user.update({ where: { id: row.id }, data }); }
   if (['PromoCode','SiteBanner','PromotePayment','LiveAuction'].includes(name)) requireAdmin(user);
@@ -276,12 +285,30 @@ export async function registerEntityRoutes(app: FastifyInstance) {
     const receipt = await placeOrder(input, null, request, input.buyer_email.toLowerCase());
     return reply.code(201).send(receipt);
   });
+  app.get('/api/catalog/categories/:id/items', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    if (!listingCategories.some(category => category.id === id)) {
+      return reply.code(404).send({ error: 'category_not_found' });
+    }
+    const available = { status: 'AVAILABLE', type: 'LISTING' } as const;
+    // Imported offers can use old category IDs or only identify the section in their title.
+    const candidates = await prisma.item.findMany({
+      where: available, select: { id: true, category: true, subcategory: true, title: true },
+    });
+    const ids = candidates.filter(item => matchesListingCategory(item, id)).map(item => item.id);
+    const items = await prisma.item.findMany({
+      where: { ...available, id: { in: ids } },
+      include: { seller: { select: { email: true, shippingSize: true, bankAccountCiphertext: true, blikNumberCiphertext: true } } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    });
+    return items.map(serializeItem);
+  });
   app.get('/api/entities/:entity', async (request, reply) => {
     const name = entityName.parse((request.params as any).entity);
     const query = z.object({ filter: z.string().optional(), sort: z.string().optional(), limit: z.coerce.number().int().min(1).max(1000).default(100) }).parse(request.query);
     const user = await currentUser(request);
     let rows = (await findPublic(name)).map(row => serialize(name, row));
-    if (name === 'User' && user?.role !== 'ADMIN') rows = rows.map(row => row.email === user?.email ? row : ({ id: row.id, created_date: row.created_date, email: row.email, full_name: row.full_name, role: row.role, avatar_url: row.avatar_url, bio: row.bio, city: row.city, province: row.province, portfolio_active: row.portfolio_active, user_type: row.user_type, show_phone: row.show_phone, show_email: row.show_email, ...(row.show_phone ? { phone: row.phone } : {}) }));
+    if (name === 'User' && user?.role !== 'ADMIN') rows = rows.map(row => row.email === user?.email ? row : ({ id: row.id, has_public_studio: row.has_public_studio, created_date: row.created_date, email: row.email, full_name: row.full_name, role: row.role, avatar_url: row.avatar_url, bio: row.bio, city: row.city, province: row.province, portfolio_active: row.portfolio_active, user_type: row.user_type, show_phone: row.show_phone, show_email: row.show_email, ...(row.show_phone ? { phone: row.phone } : {}) }));
     if (name === 'Message') rows = user ? rows.filter(row => row.sender_email === user.email || row.receiver_email === user.email) : [];
     if (name === 'Order') rows = user ? rows.filter(row => row.buyer_email === user.email || row.seller_email === user.email || user.role === 'ADMIN') : [];
     if (name === 'PromotePayment' && user?.role !== 'ADMIN') rows = rows.filter(row => row.user_email === user?.email);
@@ -304,8 +331,7 @@ export async function registerEntityRoutes(app: FastifyInstance) {
   app.post('/api/uploads', { onRequest: app.csrfProtection }, async (request, reply) => {
     const user = await requireUser(request); const part = await request.file();
     if (!part) return reply.code(400).send({ error: 'file_required' });
-    const allowed = ['image/jpeg','image/png','image/webp','image/gif','application/pdf'];
-    if (!allowed.includes(part.mimetype)) return reply.code(415).send({ error: 'unsupported_file_type' });
+    if (!acceptsUpload(part.mimetype)) return reply.code(415).send({ error: 'unsupported_file_type' });
     const uploaded = await part.toBuffer();
     let transformed;
     try { transformed = await transformUpload(uploaded, part.mimetype); }

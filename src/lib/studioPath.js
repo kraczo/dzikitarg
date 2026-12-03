@@ -15,13 +15,13 @@ export function studioName(seller, portfolio) {
   return signature && signature.localeCompare(name,'en',{sensitivity:'base'}) === 0 ? signature : name;
 }
 
-export function studioPath(seller, itemId) {
+export function studioPath(seller) {
   if (seller?.id) {
     const name = studioName(seller).toLowerCase().replace(/ł/g, 'l').normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').slice(0,70).replace(/^-+|-+$/g, '') || 'tworca';
     return '/pracownia/' + (sellerSlugs.get(seller.id) || name + '--' + encodeURIComponent(seller.id)) + '/';
   }
-  return itemId ? '/pracownia/' + (listingSlugs.get(itemId) || 'z-oferty---' + encodeURIComponent(itemId)) + '/' : null;
+  return null;
 }
 
 export function studioIdentity(slug) {

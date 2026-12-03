@@ -11,8 +11,8 @@ async function getCsrf() {
   csrfToken = (await response.json()).csrfToken;
   return csrfToken;
 }
-async function api(url, options = {}) {
-  changePending(1);
+async function api(url, options = {}, showProgress = true) {
+  if (showProgress) changePending(1);
   try {
     const method = options.method ?? 'GET';
     const headers = new Headers(options.headers);
@@ -23,7 +23,7 @@ async function api(url, options = {}) {
     if (!response.ok) throw new ApiError(data?.error || `HTTP ${response.status}`, response.status, data);
     return data;
   } finally {
-    changePending(-1);
+    if (showProgress) changePending(-1);
   }
 }
 function entityClient(name) {
@@ -42,6 +42,7 @@ async function uploadFile({ file, private: isPrivate = false }) { const form = n
 
 export const base44 = {
   entities,
+  catalog: { categoryItems: id => api('/api/catalog/categories/' + encodeURIComponent(id) + '/items') },
   orders: { guest: data => api('/api/orders/guest', { method: 'POST', body: JSON.stringify(data) }) },
   workshop: {
     templates: () => api('/api/workshop/templates'),
@@ -72,7 +73,21 @@ export const base44 = {
   },
   integrations: { Core: { UploadFile: uploadFile, InvokeLLM: async () => { throw new ApiError('ai_feature_disabled', 503); } } },
   functions: { invoke: (name, payload) => api(`/api/functions/${encodeURIComponent(name)}`, { method: 'POST', body: JSON.stringify(payload ?? {}) }) },
-  appLogs: { logUserInApp: async () => undefined },
+  activity: {
+    async heartbeat(guestId) {
+      try {
+        return await api('/api/activity/heartbeat', {
+          method: 'POST', body: guestId ? JSON.stringify({ guestId }) : undefined,
+        }, false);
+      } catch (error) {
+        // Another tab may have replaced the CSRF cookie during its first visit.
+        if (error.status === 403) csrfToken = undefined;
+        throw error;
+      }
+    },
+    summary: () => api('/api/admin/activity', {}, false),
+    history: range => api('/api/admin/activity/history?' + new URLSearchParams(range), {}, false),
+  },
   payments: {
     config: () => api('/api/payments/config'),
     checkout: data => api('/api/payments/checkout', { method: 'POST', body: JSON.stringify(data) }),

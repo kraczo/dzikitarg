@@ -119,6 +119,7 @@ model User {
   googleSubject        String?    @unique @map("google_subject")
   createdAt            DateTime   @default(now()) @map("created_at")
   updatedAt            DateTime   @updatedAt @map("updated_at")
+  activityDays         DailyUserActivity[]
   sessions             Session[]
   passwordTokens       AuthToken[]
   mfaFactors           MfaFactor[]
@@ -139,6 +140,48 @@ model User {
   inspirationLists InspirationList[]
   offerTemplates OfferTemplate[]
   @@map("users")
+}
+
+model DailyPageViews {
+  day   DateTime @id @db.Date
+  views BigInt   @default(0)
+
+  @@map("daily_page_views")
+}
+
+model DailyGuestVisit {
+  day         DateTime @db.Date
+  visitorHash Bytes    @map("visitor_hash")
+
+  @@id([day, visitorHash])
+  @@map("daily_guest_visits")
+}
+
+model DailyGuestCount {
+  day      DateTime @id @db.Date
+  visitors Int
+
+  @@map("daily_guest_counts")
+}
+
+model GuestPresence {
+  visitorId   String   @id @db.Uuid @map("visitor_id")
+  lastGuestAt DateTime @db.Timestamptz(3) @map("last_guest_at")
+  isGuest     Boolean  @default(true) @map("is_guest")
+
+  @@index([lastGuestAt])
+  @@map("guest_presence")
+}
+
+model DailyUserActivity {
+  day        DateTime @db.Date
+  userId     String   @map("user_id")
+  lastSeenAt DateTime @db.Timestamptz(3) @map("last_seen_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([day, userId])
+  @@index([lastSeenAt])
+  @@map("daily_user_activity")
 }
 
 model Session {

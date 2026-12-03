@@ -1,15 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { 
-  ArrowLeft, Users, Package, Trash2, Search, 
+  Activity, ArrowLeft, Users, Package, Trash2, Search,
   Shield, AlertTriangle, Gavel, Tag, Star, Zap, CreditCard, X, Image, RefreshCw, LayoutDashboard
 } from 'lucide-react';
 import { useNoIndex } from '@/lib/useSeoMeta';
 import { compressImage } from '@/lib/compressImage';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import ActivityTab from '../components/admin/ActivityTab';
 import BannersTab from '../components/admin/BannersTab';
 import PromoCodesTab from '../components/admin/PromoCodesTab';
 import {
@@ -25,6 +26,9 @@ import {
 
 export default function AdminPanel() {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab');
+  const currentTab = ['users', 'activity', 'items', 'payments', 'images', 'banners', 'codes'].includes(tab) ? tab : 'users';
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -32,7 +36,7 @@ export default function AdminPanel() {
   const [compressStatus, setCompressStatus] = useState(null); // null | 'running' | 'done'
   const [compressStats, setCompressStats] = useState({ processed: 0, skipped: 0, errors: 0, total: 0 });
 
-  const { data: currentUser } = useQuery({
+  const { data: currentUser, isLoading: loadingUser } = useQuery({
     queryKey: ['currentUser'],
     queryFn: () => base44.auth.me().catch(() => null)
   });
@@ -204,19 +208,13 @@ export default function AdminPanel() {
     i.created_by?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  useEffect(() => {
-    if (currentUser && currentUser.role !== 'admin') {
-      navigate('/');
-    }
-  }, [currentUser, navigate]);
-
   useNoIndex();
-
-  if (!currentUser) return null;
-
-  if (currentUser.role !== 'admin') {
-    return null;
+  if (loadingUser) return <p role="status">Ładowanie panelu…</p>;
+  if (!currentUser) {
+    const returnTo = '/dashboard/admin' + (params.size ? '?' + params.toString() : '');
+    return <Navigate replace to={'/login?' + new URLSearchParams({ returnTo })} />;
   }
+  if (currentUser.role !== 'admin') return <Navigate replace to="/Profile" />;
 
   return (
     <div className="min-h-screen pb-8">
@@ -244,11 +242,19 @@ export default function AdminPanel() {
           />
         </div>
 
-        <Tabs defaultValue="users" className="w-full">
+        <Tabs value={currentTab} onValueChange={value => {
+          const next = new URLSearchParams(params);
+          next.set('tab', value);
+          setParams(next, {replace:true});
+        }} className="w-full">
           <TabsList className="w-full bg-[#2d2a26] mb-4 flex-wrap h-auto gap-1 p-1">
             <TabsTrigger value="users" className="flex-1 data-[state=active]:bg-[#c4a77d] data-[state=active]:text-[#1a1a1a]">
               <Users className="w-4 h-4 mr-1" />
               Użytkownicy
+            </TabsTrigger>
+            <TabsTrigger value="activity" className="flex-1 data-[state=active]:bg-[#c4a77d] data-[state=active]:text-[#1a1a1a]">
+              <Activity className="w-4 h-4 mr-1" />
+              Aktywność
             </TabsTrigger>
             <TabsTrigger value="items" className="flex-1 data-[state=active]:bg-[#c4a77d] data-[state=active]:text-[#1a1a1a]">
               <Package className="w-4 h-4 mr-1" />
@@ -276,6 +282,8 @@ export default function AdminPanel() {
               Kody
             </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="activity"><ActivityTab /></TabsContent>
 
           <TabsContent value="users" className="space-y-2">
             {filteredUsers.map(user => (

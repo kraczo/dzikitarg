@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 const BASE_URL = window.location.origin;
-const DEFAULT_IMAGE = window.location.origin + '/brand/dzikitarg/udostepnij.png?v=dt-1';
+const DEFAULT_IMAGE = window.location.origin + '/brand/dzikitarg/udostepnij.png?v=dt-2';
 
 // Returns the OG image URL for a product (SVG via backend function)
 export function getProductOgImageUrl(itemId) {

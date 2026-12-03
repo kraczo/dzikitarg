@@ -16,10 +16,7 @@ export function useStudioIdentity(slug, emailFromLink) {
         if (!email) return null;
       }
       const [seller] = await base44.entities.User.filter(id ? {id} : {email}, undefined, 1);
-      if (seller?.email) return {seller, email:seller.email, path:studioPath(seller)};
-      if (!email) return null;
-      const [first] = await base44.entities.Item.filter({created_by:email,status:{$in:['available','sold','reserved']}}, 'created_date', 1);
-      return first ? {seller:null, email, sourceTitle:first.title?.trim(), path:studioPath(null, first.id)} : null;
+      return seller?.has_public_studio ? { seller, email:seller.email, path:studioPath(seller) } : null;
     },
   });
 }

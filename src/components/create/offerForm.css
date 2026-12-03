@@ -13,6 +13,8 @@
 .offer-editor :is(.offer-add,.offer-thumb) {aspect-ratio:1.4;position:relative;overflow:hidden;border-radius:5px}
 .offer-add {display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px;border:1px dashed var(--night-line, #a78a70);background:var(--night-panel, #f4ebdd);color:var(--night-accent, #71452d);font-size:14px}
 .offer-add:only-child {grid-column:1/-1;min-height:132px;aspect-ratio:auto}
+.offer-add input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.offer-add:focus-within {outline:2px solid currentColor;outline-offset:2px}
 .offer-add span {color:var(--muted);font-size:12px}
 .offer-photos.is-over .offer-add,.offer-add:hover {background:var(--night-raised, #eadcca)}
 .offer-thumb {padding:2px;border:2px solid transparent}

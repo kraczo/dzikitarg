@@ -10,7 +10,6 @@ import { Footer } from '../storefront/Storefront';
 import { categories, inCategory } from '../storefront/catalog';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { useStudioIdentity } from '@/lib/useStudioIdentity';
 import { studioOfferSearch, studioOfferFilters, studioOfferAnchor } from '@/lib/studioOfferFilters';
 import { directoryFiltersFrom } from '@/lib/studioDirectoryFilters';
 import { homeReturnUrl } from '../storefront/homeReturn';
@@ -57,21 +56,22 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
   const listing = storefrontReturn(search || state?.listingSearch,item.id);
   const listingState = listing ? {...state,returnCard:listing.card} : state;
   const fromStudio = new URLSearchParams(search).get('z') === 'pracowni';
-  const {data:studio} = useStudioIdentity(null, fromStudio ? item.created_by : null);
   const {data:portfolio} = useQuery({
     queryKey:['portfolio', item.created_by],
     queryFn:()=>base44.entities.Portfolio.filter({artist_email:item.created_by}),
     select:rows=>rows[0],
     enabled:fromStudio && !!item.created_by,
   });
-  const maker = studio?.sourceTitle ? `Autor oferty „${studio.sourceTitle}”` : studioName(studio?.seller || seller, portfolio);
-  const studioLink = fromStudio ? (studio?.path || studioPath(seller,item.id)) + studioOfferSearch(search,studioOfferFilters(search)) + '#' + studioOfferAnchor(item.id) : studioPath(seller,item.id);
+  const maker = studioName(seller, portfolio);
+  const studioLink = seller?.has_public_studio ? studioPath(seller) + (fromStudio ?
+    studioOfferSearch(search,studioOfferFilters(search)) + '#' + studioOfferAnchor(item.id) : '') : null;
+  const MakerIdentity = studioLink ? Link : 'div';
   const facts = [['Kategoria', category?.name || categoryNames[item.category]], ['Podkategoria', section], ['Stan', condition], ['Okres', era], ['Nr ogłoszenia', item.id.slice(-8).toUpperCase()]];
   return <InspirationMembership user={user}><div className="workshop product-detail">
     <StorefrontHeader user={user} query="" onSearch={q=>navigate(q ? catalogUrl({q}) : '/')} onPick={(kategoria,typ)=>navigate(catalogUrl(typ ? {kategoria,typ} : {kategoria}))} />
     <main className="product-wrap frame">
       <nav className="crumb" aria-label="Ścieżka nawigacji"><Link to={listing?.onHome ? listing.href : homeReturnUrl(state)} state={listing?.onHome ? listingState : state}>Strona główna</Link>
-        {fromStudio ? <>
+        {fromStudio && studioLink ? <>
           <span aria-hidden="true">›</span><Link to={'/pracownie/'+directoryFiltersFrom(search)} state={state}>Pracownie</Link>
           <span aria-hidden="true">›</span><Link to={studioLink} state={state}>{maker}</Link>
           <span aria-hidden="true">›</span><span aria-current="page">{title}</span>
@@ -114,10 +114,10 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
           {bid.error && <p role="alert">Nie udało się złożyć oferty. Sprawdź aktualną kwotę.</p>}
           {available && item.negotiable && !isAuction && <button className="detail-link" onClick={negotiate}>Negocjuj cenę</button>}
           <div className="maker-mini">
-            <Link className="maker-identity" aria-label={'Pracownia: ' + maker} to={studioLink} state={state}>
+            <MakerIdentity className="maker-identity" {...(studioLink ? {to:studioLink, state, 'aria-label':'Pracownia: ' + maker} : {})}>
               <span className="avatar">{seller?.avatar_url ? <img src={seller.avatar_url} alt=""/> : maker.charAt(0)}</span>
-              <div><small>Twórca</small><strong>{maker} ↗</strong><span>{item.city}</span></div>
-            </Link>
+              <div><small>Twórca</small><strong>{maker}{studioLink && ' ↗'}</strong><span>{item.city}</span></div>
+            </MakerIdentity>
             {item.created_by && <button onClick={()=>contact(false)}>Zapytaj twórcę ↗</button>}
           </div>
           {['care','packing'].map(key=>item.workshop?.[key] && <details key={key}><summary>{key==='care'?'Pielęgnacja':'Pakowanie'}</summary><p style={{whiteSpace:'pre-wrap'}}>{item.workshop[key]}</p></details>)}

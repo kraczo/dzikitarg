@@ -1,3 +1,4 @@
+import BrandLogo from '@/components/BrandLogo';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Search, UserPlus, Sun, Moon } from 'lucide-react';
@@ -15,7 +16,7 @@ export default function HomeHeader({ user, searchQuery, setSearchQuery, activeTa
         {/* Row 1: logo + search + actions */}
         <div className="flex items-center gap-3 md:gap-4 mb-3">
           <Link to="/Home" className="flex flex-col flex-shrink-0">
-            <span className="text-[#f5f0e8] font-black text-lg md:text-xl tracking-widest italic uppercase leading-none">dzikitarg.pl</span>
+            <BrandLogo className="legacy-brand-logo" />
             <span className="text-[#c4a77d] text-[8px] md:text-[9px] tracking-[0.25em] uppercase mt-0.5">Rękodzieło & Art</span>
           </Link>
 

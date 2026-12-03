@@ -4,7 +4,6 @@ import { ArrowLeft, ArrowRight, ImagePlus, Trash2 } from 'lucide-react';
 const plural = new Intl.PluralRules('pl');
 
 export default function OfferPhotos({images, setImages, upload, busy, setBusy, requiredError}) {
-  const input = useRef(null);
   const running = useRef(false);
   const dragged = useRef(null);
   const [selected,setSelected] = useState(0);
@@ -22,7 +21,6 @@ export default function OfferPhotos({images, setImages, upload, busy, setBusy, r
       for (const [i,file] of files.entries()) {
         setProgress(`Dodawanie zdjęcia ${i + 1} z ${files.length}…`);
         try {
-          if (!file.type.startsWith('image/')) throw new Error('image');
           const url = await upload(file);
           setImages(previous => [...previous, url]);
         } catch {
@@ -62,9 +60,6 @@ export default function OfferPhotos({images, setImages, upload, busy, setBusy, r
   return <section id="offer-photos">
     <div className="offer-row"><h2>Zdjęcia</h2><span className="offer-note" role="status">{progress || images.length + ' ' + ({one:'zdjęcie',few:'zdjęcia'}[plural.select(images.length)] || 'zdjęć')}</span></div>
     <p className="offer-note">Pierwsze zdjęcie będzie okładką oferty.</p>
-    <input ref={input} hidden type="file" accept="image/*" multiple onChange={e=>{
-      const files = Array.from(e.target.files); e.target.value = ''; addFiles(files);
-    }}/>
     <div className={'offer-photos' + (over ? ' is-over' : '')}
       onDragOver={e=>{e.preventDefault();setOver(true);}}
       onDragLeave={e=>{if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setOver(false);}} onDrop={drop}>
@@ -74,9 +69,15 @@ export default function OfferPhotos({images, setImages, upload, busy, setBusy, r
         onDragEnd={()=>{dragged.current=null;setOver(false);}} onClick={()=>setSelected(i)}>
         <img src={src} draggable={false} alt=""/>{i===0 && <span>Główne</span>}
       </button>)}
-      <button type="button" className="offer-add" disabled={busy} onClick={()=>input.current.click()}>
+      <label className="offer-add">
+        <input type="file" accept="image/*" multiple disabled={busy} aria-label="Dodaj zdjęcia"
+          onChange={e=>{
+            const files = Array.from(e.currentTarget.files);
+            e.currentTarget.value = '';
+            addFiles(files);
+          }}/>
         <ImagePlus aria-hidden="true"/>{busy?'Dodawanie…':'Dodaj zdjęcia'}{!images.length && !busy && <span>lub przeciągnij je tutaj</span>}
-      </button>
+      </label>
     </div>
     {images.length>0 && <div className="offer-tools">
       <button type="button" disabled={busy || selected===0} onClick={()=>move(selected,selected-1)}><ArrowLeft/>Przesuń w lewo</button>

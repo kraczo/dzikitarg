@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { ArrowLeft, Instagram, Globe, Plus, X, Loader2, Edit, Palette, Columns2, Grid2X2, PanelsTopLeft } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useStudioIdentity } from '@/lib/useStudioIdentity';
+import { hasStudioContent } from '../../server/studioContent';
 import { StudioPreviewDialog } from '@/components/seller/StudioPreview';
 import PortfolioPayModal from '../components/profile/PortfolioPayModal';
 import PortfolioCard, { themes, palettes } from '../components/seller/PortfolioCard';
@@ -33,8 +33,9 @@ export default function ArtistPortfolio() {
 
   const portfolio = portfolios[0];
   const activationRequired = !portfolio && !(user?.can_create_portfolio ?? (user?.portfolio_active || user?.role === 'admin'));
-  const editing = previewOpen || !portfolio || params.get('tryb') === 'edycja';
-  const { data: studio } = useStudioIdentity(null, previewOpen || (portfolio && !editing) ? user?.email : null);
+  const published = hasStudioContent(portfolio);
+  const editing = previewOpen || !published || params.get('tryb') === 'edycja';
+
 
   const [form, setForm] = useState({
     theme: 'studio', palette: 'clay',
@@ -68,6 +69,9 @@ export default function ArtistPortfolio() {
     onSuccess: (saved, {fromPreview}) => {
       queryClient.setQueryData(['portfolio',user.email], [saved]);
       queryClient.invalidateQueries({queryKey:['portfolio',user.email]});
+      for (const key of ['studioDirectory', 'studioIdentity', 'sellerInfo', 'followedUserProfiles']) {
+        queryClient.invalidateQueries({queryKey:[key]});
+      }
       const next = new URLSearchParams(params);
       if (fromPreview) next.set('tryb','edycja');
       else next.delete('tryb');
@@ -102,7 +106,9 @@ export default function ArtistPortfolio() {
     }));
   };
 
+  const canPublish = hasStudioContent(form);
   const handleSave = () => {
+    if (!canPublish) return;
     if (activationRequired) {
       setShowPayModal(true);
     } else {
@@ -136,13 +142,13 @@ export default function ArtistPortfolio() {
     </div>;
   }
 
-  const publicStudioUrl = studio?.path ? studio.path + '#o-pracowni' : '/SellerProfile?' + new URLSearchParams({email:user.email, tab:'portfolio'});
+  const publicStudioUrl = '/SellerProfile?' + new URLSearchParams({ email:user.email, tab:'portfolio' });
 
   return (
     <div className="min-h-screen bg-[#1a1a1a] pb-20">
       <header className="px-4 py-4 flex items-center gap-3 border-b border-[#3d3a35] sticky top-0 bg-[#1a1a1a]/95 z-10">
         <Link to="/Profile" className="text-[#c4a77d]"><ArrowLeft className="w-5 h-5" /></Link>
-        <h1 className="text-lg font-bold text-[#f5f0e8]">Moje Portfolio</h1>
+        <h1 className="text-lg font-bold text-[#f5f0e8]">{published ? 'Moja pracownia' : 'Załóż pracownię'}</h1>
         <div className="ml-auto flex items-center gap-2">
           {portfolio && !editing && (
             <button
@@ -153,24 +159,24 @@ export default function ArtistPortfolio() {
               Edytuj
             </button>
           )}
-          {portfolio && editing && (
+          {published && editing && (
             <>
               <button
                 onClick={handleSave}
-                disabled={saveMutation.isPending || uploading}
+                disabled={!canPublish || saveMutation.isPending || uploading}
                 className="px-4 py-2 rounded-xl bg-[#c23a3a] text-white text-sm font-semibold"
               >
                 {saveMutation.isPending ? 'Zapisuję...' : 'Zapisz'}
               </button>
             </>
           )}
-          {!portfolio && (
+          {!published && (
             <button
               onClick={handleSave}
-              disabled={saveMutation.isPending || uploading}
+              disabled={!canPublish || saveMutation.isPending || uploading}
               className="px-4 py-2 rounded-xl bg-[#c23a3a] text-white text-sm font-semibold"
             >
-              {saveMutation.isPending ? 'Zapisuję...' : 'Zapisz portfolio'}
+              {saveMutation.isPending ? 'Zapisuję...' : 'Opublikuj pracownię'}
             </button>
           )}
         </div>
@@ -195,10 +201,12 @@ export default function ArtistPortfolio() {
       {editing && (
         <div className="folio-editor px-4 py-6 space-y-6">
           {!portfolio && paymentConfig?.portfolioFeeWaived && <p>Obecnie możesz bezpłatnie utworzyć i opublikować portfolio.</p>}
+          {!published && <p>Dodaj opis pracowni lub co najmniej jedno zdjęcie, a następnie wybierz „Opublikuj pracownię”.</p>}
+          {published && !canPublish && <p role="status">Aby zapisać zmiany, pozostaw opis lub co najmniej jedno zdjęcie pracowni.</p>}
           <button type="button" className="studio-preview-toggle" aria-haspopup="dialog" disabled={uploading || saveMutation.isPending}
             onClick={()=>{saveMutation.reset(); setPreviewOpen(true);}}>Podgląd całej pracowni</button>
           {previewOpen && <StudioPreviewDialog draft={form} email={user.email}
-            publicStudioUrl={publicStudioUrl} onSave={handleSave} saveStatus={saveMutation.status}
+            publicStudioUrl={publicStudioUrl} canPublish={canPublish} published={published} onSave={handleSave} saveStatus={saveMutation.status}
             onDesignChange={design=>{saveMutation.reset(); setForm(current=>({...current,...design}));}} onClose={()=>setPreviewOpen(false)}/>}
           <fieldset><legend>Motyw portfolio</legend>
             <div className="folio-choices">{Object.entries(themes).map(([id,label]) => {
@@ -308,7 +316,7 @@ export default function ArtistPortfolio() {
         onOpenChange={setShowPayModal}
         onSuccess={() => {
           setShowPayModal(false);
-          saveMutation.mutate({data:form, fromPreview:previewOpen});
+          queryClient.invalidateQueries({queryKey:['me']});
         }}
       />
     </div>

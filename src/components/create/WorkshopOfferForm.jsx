@@ -28,7 +28,7 @@ export default function WorkshopOfferForm({data, setData, type, setType, images,
     if (busy) return;
     if (!images.length && !(editing && data.allowEmptyGallery)) {
       setMissingPhoto(true);
-      document.querySelector('.offer-add')?.focus();
+      document.querySelector('.offer-add input')?.focus();
       return;
     }
     setReview(true);

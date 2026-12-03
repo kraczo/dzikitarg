@@ -56,14 +56,14 @@ function Rail({ collection, items, params, user }) {
 export function Footer({ onOpenCollection } = {}) {
   const {state} = useLocation();
   return <footer className="market-foot"><div className="frame foot-cols">
-    <div><Link className="brand-name" to={homeReturnUrl(state)} state={state}><BrandLogo/></Link><p>Polskie rękodzieło od niezależnych twórców.</p></div>
+    <div><Link className="brand-name" to={homeReturnUrl(state)} state={state}><BrandLogo footer/></Link><p>Polskie rękodzieło od niezależnych twórców.</p></div>
     <div><h3>O dzikitarg.pl</h3><Link to="/About">O nas</Link><Link to="/ForCreators">Dla twórców</Link><Link to="/SellerTerms">Zasady sprzedaży</Link></div>
     <div><h3>Pomoc</h3><Link to="/Help">Pytania i kontakt</Link><Link to="/ShippingPayments">Wysyłka i płatności</Link><Link to="/ReturnsComplaints">Zwroty i reklamacje</Link></div>
     <div><h3>Z pracowni</h3><p>Zobacz, co ostatnio pojawiło się w katalogu.</p><Link id="stopka-nowosci" to="/?kolekcja=nowosci" onClick={onOpenCollection}>Nowo dodane →</Link></div>
     </div><div className="frame legal"><span>© {new Date().getFullYear()} dzikitarg.pl</span><Link to="/Terms">Regulamin</Link><Link to="/PrivacyPolicy">Polityka prywatności</Link><Link to="/CookiePolicy">Pliki cookies</Link></div></footer>;
 }
 
-export default function Storefront({items,loading,failed,retry,user,favorites,favoriteCounts,creators}) {
+export default function Storefront({items,categoryItems,loading,failed,retry,user,favorites,favoriteCounts,creators}) {
   const [params]=useSearchParams(), navigate=useNavigate();
   const searchInput = useRef(null);
   const query=params.get('q')||'', section=params.get('typ')||'';
@@ -88,7 +88,7 @@ export default function Storefront({items,loading,failed,retry,user,favorites,fa
   const requestedLimit = Number(params.get('limit'));
   const limit = Number.isSafeInteger(requestedLimit) && requestedLimit >= defaultLimit ? requestedLimit : defaultLimit;
   const productSearch = storefrontProductSearch(params);
-  const catalog=useMemo(()=>availableListings(items),[items]);
+  const catalog=useMemo(()=>categoryItems ? items : availableListings(items),[items,categoryItems]);
   const feed = useQuery({queryKey:['followedOffers',user?.id],queryFn:base44.workshop.followed,enabled:!!user});
   const personal = collection?.id === followedCollection.id;
   const busy = loading || (personal && feed.isLoading);
@@ -109,7 +109,7 @@ export default function Storefront({items,loading,failed,retry,user,favorites,fa
     return list;
   },[collection,groups,catalog,category,section,query,sort,fulfillment,personal,feed.data]);
   const targetIndex = hash.startsWith('#kafelek-') ? visible.findIndex(item=>'#'+storefrontCardId(item.id) === hash) : -1;
-  const shown = Math.min(visible.length, Math.max(limit, targetIndex+1));
+  const shown = categoryItems ? visible.length : Math.min(visible.length, Math.max(limit, targetIndex+1));
   useLayoutEffect(()=>{
     if (busy || error || !hash) return;
     const tile = document.getElementById(hash.slice(1));
@@ -151,7 +151,7 @@ export default function Storefront({items,loading,failed,retry,user,favorites,fa
   }
   function search(values, anchor){
     const filters = new URLSearchParams(values);
-    if (fulfillment) filters.set('realizacja',fulfillment);
+    if (fulfillment && !values.kategoria) filters.set('realizacja',fulfillment);
     if (sort !== 'wybrane') filters.set('sort',sort);
     openResultsFromList(navigate, '/?'+filters.toString(), anchor, landing);
   }

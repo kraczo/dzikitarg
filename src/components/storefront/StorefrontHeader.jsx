@@ -68,10 +68,20 @@ export default function StorefrontHeader({ user, query, searchInputRef, onSearch
         onPointerEnter={e => { if (e.pointerType === 'mouse' && !pinned) close(); }}><Store aria-hidden="true"/>Pracownie</NavLink>
       {categories.map(c => {
       const Icon = icons[c.id];
-      return <button key={c.name} id={'kategoria-' + c.id} aria-expanded={open === c.name}
-        onPointerEnter={e => { if (e.pointerType === 'mouse' && open !== 'menu' && open !== c.name) { trigger.current=e.currentTarget; setOpen(c.name); setPinned(false); } }}
-        onKeyDown={e => { if(e.key === 'ArrowDown') { e.preventDefault(); trigger.current=e.currentTarget; setOpen(c.name); setPinned(true); requestAnimationFrame(()=>header.current?.querySelector('.drop button')?.focus()); } }}
-        onClick={e => toggle(c.name,e.currentTarget)}><Icon/>{c.name}<ChevronDown size={12}/></button>;
+      const id = 'kategoria-' + c.id;
+      return <div key={id} className="category-choice"
+        onPointerEnter={e => { if (e.pointerType === 'mouse' && open !== 'menu' && open !== c.name) { trigger.current=e.currentTarget.querySelector('button'); setOpen(c.name); setPinned(false); } }}>
+        <Link id={id} to={'/?' + new URLSearchParams({kategoria:c.name})}
+          onClick={e => {
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            close();
+            onPick(c.name, undefined, e.currentTarget);
+          }}><Icon aria-hidden="true"/>{c.name}</Link>
+        <button id={id + '-menu'} type="button" aria-label={c.name + ' – podkategorie'} aria-expanded={open === c.name}
+          onKeyDown={e => { if(e.key === 'ArrowDown') { e.preventDefault(); trigger.current=e.currentTarget; setOpen(c.name); setPinned(true); requestAnimationFrame(()=>header.current?.querySelector('.drop button')?.focus()); } }}
+          onClick={e => toggle(c.name,e.currentTarget)}><ChevronDown size={14}/></button>
+      </div>;
     })}</nav>
     {category && <div className="drop"><div className="frame drop-body"><div><small>Kategorie</small><h2>{category.name}</h2><button onClick={() => { close(); onPick(category.name, undefined, trigger.current); }}>Zobacz wszystko →</button></div><div className="sub-options">{category.sections.map(([name]) => <button key={name} onClick={() => { close(); onPick(category.name,name,trigger.current); }}>{name}<span>↗</span></button>)}</div></div></div>}
     {open === 'menu' && <div className="drop"><nav className="frame menu-links" aria-label="Nawigacja" onClick={close}>

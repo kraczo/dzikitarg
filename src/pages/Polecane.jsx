@@ -1,4 +1,5 @@
 import { listingCategories, matchesListingCategory } from '../../server/listingCategories';
+import BrandLogo from '@/components/BrandLogo';
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
@@ -103,7 +104,7 @@ export default function Polecane() {
             <ArrowLeft className="w-4 h-4" />
             Wróć
           </button>
-          <span className="font-black tracking-widest text-sm">dzikitarg.pl</span>
+          <BrandLogo className="invert" />
         </div>
       </div>
 

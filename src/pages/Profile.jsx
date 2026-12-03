@@ -1,3 +1,4 @@
+import { hasStudioContent } from '../../server/studioContent';
 import PaymentDetailsNotice from '@/components/profile/PaymentDetailsNotice';
 import { productPath } from '@/lib/productPath';
 import React, { useState, useEffect } from 'react';
@@ -33,6 +34,13 @@ export default function Profile() {
     queryKey: ['currentUser'],
     queryFn: () => base44.auth.me().catch(() => null)
   });
+
+  const { data: myPortfolios = [] } = useQuery({
+    queryKey: ['portfolio', user?.email],
+    queryFn: () => base44.entities.Portfolio.filter({ artist_email: user.email }),
+    enabled: !!user?.email,
+  });
+  const publishedStudio = hasStudioContent(myPortfolios[0]);
 
   const { data: purchases = [] } = useQuery({
     queryKey: ['purchases', user?.email],
@@ -118,7 +126,7 @@ export default function Profile() {
               )}
             </div>
             <Link
-              to={createPageUrl(`SellerProfile?email=${user?.email}`)}
+              to={publishedStudio ? '/SellerProfile?' + new URLSearchParams({email:user.email}) : '/ArtistPortfolio'} aria-label={publishedStudio ? "Zobacz moją pracownię" : "Załóż pracownię"}
               className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#c4a77d] flex items-center justify-center hover:bg-[#d4b78d] transition-colors"
             >
               <Store className="w-3 h-3 text-[#1a1a1a]" />
@@ -232,14 +240,14 @@ export default function Profile() {
       <div className="px-4 py-3">
         <Link to="/ArtistPortfolio" className="flex items-center gap-4 rounded-xl bg-[#2d2a26] p-4 text-[#f5f0e8] hover:bg-[#3d3a35]">
           <span className="text-2xl">🎨</span>
-          <span className="flex-1"><strong className="block">Moje portfolio</strong><small className="text-[#8b8580]">{(user.can_create_portfolio ?? user.portfolio_active) ? 'Uzupełnij swoją pracownię' : 'Poznaj zasady aktywacji'}</small></span>
+          <span className="flex-1"><strong className="block">{publishedStudio ? 'Moja pracownia' : 'Załóż pracownię'}</strong><small className="text-[#8b8580]">{publishedStudio ? 'Edytuj opis i zdjęcia pracowni' : 'Dodaj opis lub zdjęcia i opublikuj pracownię w katalogu'}</small></span>
           <ChevronRight className="h-5 w-5 text-[#c4a77d]" />
         </Link>
       </div>
       {user?.role === 'admin' && (
         <div className="px-4 pb-2">
-          <button
-            onClick={() => navigate('/dashboard/admin')}
+          <Link
+            to="/dashboard/admin?tab=activity"
             className="flex items-center gap-4 p-4 w-full bg-[#2d2a26] rounded-xl hover:bg-[#3d3a35] transition-colors"
           >
             <div className="w-10 h-10 rounded-full bg-[#1a1a1a] flex items-center justify-center">
@@ -247,7 +255,7 @@ export default function Profile() {
             </div>
             <span className="flex-1 text-left text-[#f5f0e8] font-medium">Panel Administratora</span>
             <ChevronRight className="w-5 h-5 text-[#6b6560]" />
-          </button>
+          </Link>
         </div>
       )}
 

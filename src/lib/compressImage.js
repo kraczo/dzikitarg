@@ -1,53 +1,37 @@
 /**
- * Compresses an image to WebP format (with JPEG fallback) before upload.
- * Generates a full-size version (max 1600px) suitable for detail pages.
- * @param {File} file - The original image file
- * @param {number} maxWidth - Max width in pixels (default 1600)
- * @param {number} quality - Quality 0-1 (default 0.78)
- * @returns {Promise<File>} - Compressed WebP file
+ * Resize the longest edge and keep the upload MIME type in sync with its bytes.
+ * Browsers without a WebP encoder can return PNG from toBlob('image/webp').
  */
 export async function compressImage(file, maxWidth = 1600, quality = 0.78) {
-  const supportsWebP = await checkWebPSupport();
-  const outputType = supportsWebP ? 'image/webp' : 'image/jpeg';
-  const outputExt = supportsWebP ? '.webp' : '.jpg';
+  const img = new Image();
+  const url = URL.createObjectURL(file);
+  const canvas = document.createElement('canvas');
+  try {
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = url;
+    });
+    const scale = Math.min(1, maxWidth / img.naturalWidth, maxWidth / img.naturalHeight);
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
 
-  return new Promise((resolve) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-
-      let { width, height } = img;
-      if (width > maxWidth || height > maxWidth) {
-        const scale = Math.min(maxWidth / width, maxWidth / height);
-        width = Math.round(width * scale);
-        height = Math.round(height * scale);
-      }
-
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-
-      canvas.toBlob(
-        (blob) => {
-          if (!blob) { resolve(file); return; }
-          const compressed = new File(
-            [blob],
-            file.name.replace(/\.[^.]+$/, outputExt),
-            { type: outputType, lastModified: Date.now() }
-          );
-          resolve(compressed);
-        },
-        outputType,
-        quality
-      );
-    };
-
-    img.onerror = () => resolve(file);
-    img.src = url;
-  });
+    const encode = type => new Promise(resolve => canvas.toBlob(resolve, type, quality));
+    let blob = await encode('image/webp');
+    if (blob?.type !== 'image/webp') blob = await encode('image/jpeg');
+    if (!blob?.size) return file;
+    const extension = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' }[blob.type];
+    if (!extension) return file;
+    const name = (file.name.replace(/\.[^.]*$/, '') || 'photo') + '.' + extension;
+    return new File([blob], name, { type: blob.type, lastModified: file.lastModified });
+  } catch {
+    // The upload endpoint can decode originals that the browser cannot render.
+    return file;
+  } finally {
+    URL.revokeObjectURL(url);
+    canvas.width = canvas.height = 0;
+  }
 }
 
 /**
@@ -57,20 +41,6 @@ export async function compressImage(file, maxWidth = 1600, quality = 0.78) {
  */
 export async function compressThumbnail(file) {
   return compressImage(file, 400, 0.75);
-}
-
-/** Detect WebP encoding support in the current browser */
-function checkWebPSupport() {
-  return new Promise((resolve) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1;
-    canvas.height = 1;
-    canvas.toBlob(
-      (blob) => resolve(blob !== null && blob.size > 0),
-      'image/webp',
-      0.5
-    );
-  });
 }
 
 /**

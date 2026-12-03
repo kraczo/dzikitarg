@@ -26,8 +26,8 @@ function countLabel(studio) {
 async function loadDirectory() {
   const rows = await base44.studios.list();
   return rows.map(row => {
-    const path = studioPath(row.seller,row.sourceId);
-    const name = row.seller ? studioName(row.seller,{bio:row.signature}) : 'Autor oferty „'+row.sourceTitle.trim()+'”';
+    const path = studioPath(row.seller);
+    const name = studioName(row.seller,{bio:row.signature});
     return {...row, path, name, searchable:fold(name+' '+row.city)};
   }).sort((a,b)=> b.count-a.count || a.name.localeCompare(b.name,'pl'));
 }

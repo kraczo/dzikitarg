@@ -6,8 +6,21 @@ import { listingCategories, listingCategoryId } from '../../../server/listingCat
 export const mainCategories = listingCategories
   .map(c => ({ id: c.id, label: c.label, parent: 'handmade', subcategories: c.subcategories || [] }));
 
+const photoTypes = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif',
+  webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', avif: 'image/avif',
+};
+
 export async function uploadPhoto(file) {
+  // Some mobile file providers omit the MIME type for camera photos.
+  if (!file.type || file.type === 'application/octet-stream') {
+    const extension = file.name.split('.').pop().toLowerCase();
+    if (Object.hasOwn(photoTypes, extension)) {
+      file = new File([file], file.name, {type: photoTypes[extension], lastModified: file.lastModified});
+    }
+  }
   const compressed = await compressImage(file);
+  if (!compressed.type.startsWith('image/')) throw new Error('unsupported_file_type');
   const {file_url} = await base44.integrations.Core.UploadFile({file:compressed});
   if (!file_url) throw new Error('Brak adresu zdjęcia');
   return file_url;

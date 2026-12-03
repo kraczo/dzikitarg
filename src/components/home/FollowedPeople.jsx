@@ -63,10 +63,11 @@ export default function FollowedPeople({user, visible}) {
   return <div className="followed-people space-y-3">{rows.map(({email,follow},position)=>{
     const profile = profiles.find(p=>p.email===email);
     const name = profile?.full_name || email;
+    const Identity = profile?.has_public_studio ? Link : 'div';
     const ratings = reviews.filter(r=>r.seller_email===email);
     const average = ratings.length ? ratings.reduce((sum,r)=>sum+r.rating,0)/ratings.length : 0;
     return <article key={email} className={'bg-[#2d2a26] rounded-xl p-4 flex flex-wrap items-center gap-3' + (follow ? '' : ' removed-creator')}>
-      {follow ? <Link to={createPageUrl('SellerProfile?email=' + encodeURIComponent(email))} className="flex items-center gap-3 flex-1 min-w-0">
+      {follow ? <Identity {...(profile?.has_public_studio ? {to:createPageUrl('SellerProfile?email=' + encodeURIComponent(email))} : {})} className="flex items-center gap-3 flex-1 min-w-0">
         <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#c4a77d] to-[#8b8580] flex items-center justify-center overflow-hidden flex-shrink-0">
           {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="w-full h-full object-cover"/> :
             <span className="text-[#1a1a1a] font-bold text-lg">{name[0].toUpperCase()}</span>}
@@ -77,7 +78,7 @@ export default function FollowedPeople({user, visible}) {
             <span className="text-xs text-[#8b8580]">({ratings.length})</span>
           </div>}
         </div>
-      </Link> : <div className="flex-1 min-w-0"><strong>{name}</strong><p>Przerwano obserwowanie.</p></div>}
+      </Identity> : <div className="flex-1 min-w-0"><strong>{name}</strong><p>Przerwano obserwowanie.</p></div>}
       <button type="button" aria-disabled={change.isPending} onClick={()=>{if (!change.isPending) change.mutate({email,follow,position});}}
         aria-label={(follow ? 'Przestań obserwować' : 'Cofnij przerwanie obserwowania') + ' · ' + name}
         className="px-3 py-1.5 text-xs rounded-lg bg-[#3d3a35] text-[#8b8580] hover:bg-[#c23a3a]/20 hover:text-[#c23a3a] transition-colors">

@@ -25,7 +25,8 @@ export default function MarketplacePage({name, children}) {
   const navigate = useNavigate();
   const {data:user} = useQuery({queryKey:['currentUser'],queryFn:()=>base44.auth.me().catch(()=>null)});
   const reading = name in readingTitles;
-  const account = !!user && name in accountPages;
+  const admin = user?.role === 'admin';
+  const account = !!user && (name in accountPages || (admin && name === 'AdminPanel'));
   const catalog = params => navigate('/?' + new URLSearchParams(params));
   return <div className="workshop subpage-shell">
     <StorefrontHeader user={user} query="" onSearch={q=>q ? catalog({q}) : navigate('/')}
@@ -36,6 +37,7 @@ export default function MarketplacePage({name, children}) {
     <div className={'frame page-layout' + (reading ? ' publication-layout' : account ? ' member-layout' : '')}>
       {reading && <ReadingHeader name={name}/>}
       {account && <nav className="member-nav" aria-label="Menu konta">
+        {admin && <NavLink to="/dashboard/admin?tab=activity">Panel Administratora</NavLink>}
         {Object.entries(accountPages).map(([id,label])=><NavLink key={id} to={'/'+id}>{label}</NavLink>)}
       </nav>}
       <div className="page-content" data-page={name}>{children}</div>

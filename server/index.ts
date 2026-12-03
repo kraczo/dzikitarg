@@ -16,6 +16,7 @@ import { getConfig } from './config.js';
 import { currentUser, registerAuthRoutes } from './auth.js';
 import { prisma } from './db.js';
 import { registerWorkshopRoutes } from './workshop.js';
+import { registerActivityRoutes } from './activity.js';
 import { registerStudioDirectory } from './studios.js';
 import { registerEntityRoutes } from './entities.js';
 import { registerFunctionRoutes } from './functions.js';
@@ -69,6 +70,7 @@ export async function buildServer() {
   await registerAuthRoutes(app);
   await registerEntityRoutes(app);
   registerStudioDirectory(app);
+  registerActivityRoutes(app);
   await app.register(async feature => registerWorkshopRoutes(feature));
   await registerFunctionRoutes(app);
   await registerSeoRoutes(app);

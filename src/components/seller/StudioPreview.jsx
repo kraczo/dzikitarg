@@ -3,14 +3,14 @@ import { Check, ExternalLink, Monitor, Smartphone } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { themes, palettes } from './PortfolioCard';
 import SellerProfile from '@/pages/SellerProfile';
-import { useStudioIdentity } from '@/lib/useStudioIdentity';
+import { studioPath } from '@/lib/studioPath';
 import { useNoIndex } from '@/lib/useSeoMeta';
 
 const previewPath = '/ArtistPortfolio/podglad';
 const readyMessage = 'studio-preview-ready';
 const draftMessage = 'studio-preview-draft';
 
-export function StudioPreviewDialog({ draft, email, publicStudioUrl, onDesignChange, onSave, saveStatus, onClose }) {
+export function StudioPreviewDialog({ draft, email, publicStudioUrl, canPublish, published, onDesignChange, onSave, saveStatus, onClose }) {
   const saving = saveStatus === 'pending';
   const dialog = useRef(null);
   const frame = useRef(null);
@@ -97,8 +97,8 @@ export function StudioPreviewDialog({ draft, email, publicStudioUrl, onDesignCha
           Zobacz moją pracownię <ExternalLink size={16} aria-hidden="true"/>
         </a>
       ) : (
-        <button type="button" disabled={saving} onClick={onSave}>
-          {saving ? 'Zapisywanie…' : 'Zapisz zmiany'}
+        <button type="button" disabled={saving || !canPublish} onClick={onSave}>
+          {saving ? 'Zapisywanie…' : published ? 'Zapisz zmiany' : 'Opublikuj pracownię'}
         </button>
       )}
     </div>
@@ -109,7 +109,6 @@ export function StudioPreviewDialog({ draft, email, publicStudioUrl, onDesignCha
 export function StudioPreviewPage({ user }) {
   useNoIndex();
   const [draft,setDraft] = useState(null);
-  const identity = useStudioIdentity(null,user?.email);
   useEffect(()=>{
     if (!user?.email || window.parent === window) return;
     const channel = new MessageChannel();
@@ -145,9 +144,6 @@ export function StudioPreviewPage({ user }) {
     }
   }, [theme, palette, cover]);
   if (window.parent === window) return <a href="/ArtistPortfolio">Wróć do edycji</a>;
-  if (identity.isError || (identity.isSuccess && !identity.data)) {
-    return <section role="alert">Nie udało się otworzyć pracowni. <button onClick={()=>identity.refetch()}>Spróbuj ponownie</button></section>;
-  }
-  if (!draft || !identity.data) return <p role="status">Ładowanie pracowni…</p>;
-  return <SellerProfile studio={identity.data} previewPortfolio={draft}/>;
+  if (!draft || !user?.email) return <p role="status">Ładowanie pracowni…</p>;
+  return <SellerProfile studio={{ seller:user, email:user.email, path:studioPath(user) }} previewPortfolio={draft}/>;
 }

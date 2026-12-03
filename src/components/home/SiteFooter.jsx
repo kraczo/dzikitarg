@@ -1,3 +1,4 @@
+import BrandLogo from '@/components/BrandLogo';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Instagram, Facebook, Send } from 'lucide-react';
@@ -10,7 +11,7 @@ export default function SiteFooter() {
       {/* Main footer */}
       <div className="max-w-5xl mx-auto px-4 py-8 grid grid-cols-2 md:grid-cols-4 gap-6">
         <div>
-          <p className="text-[#f5f0e8] font-black text-lg tracking-widest italic uppercase mb-2">dzikitarg.pl</p>
+          <BrandLogo footer className="legacy-brand-logo mb-2" />
           <p className="text-[#6b6560] text-xs leading-relaxed">Polskie rękodzieło tworzone z pasją.</p>
         </div>
         <div>

@@ -1,3 +1,4 @@
+import GuestMeasurementChoice from '@/components/GuestMeasurementChoice';
 import { prototypeSite } from '@/lib/productPath';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -23,6 +24,8 @@ export default function CookiePolicy() {
           <p className="text-3xl font-bold text-[#f5f0e8]">dzikitarg.pl</p>
           <p className="text-xs text-[#6b6560] mt-2">Data ostatniej aktualizacji: 29.05.2026 r.</p>
         </div>
+
+        <GuestMeasurementChoice />
 
         {/* 1 */}
         <div className="bg-[#2d2a26] rounded-xl p-4 space-y-2">
@@ -102,7 +105,7 @@ export default function CookiePolicy() {
 
         {/* 6-9 */}
         {[
-          { title: '6. Zarządzanie plikami cookies', text: 'Podczas pierwszej wizyty w serwisie użytkownik otrzymuje możliwość zaakceptowania wszystkich plików cookies, odrzucenia plików opcjonalnych lub samodzielnego wyboru kategorii cookies. Użytkownik może w każdej chwili zmienić swoje ustawienia dotyczące plików cookies.' },
+          { title: '6. Zarządzanie plikami cookies', text: 'Pomiar wizyt gości jest dobrowolny. Możesz go włączyć lub wyłączyć w ustawieniach na tej stronie.' },
           { title: '7. Wyłączenie plików cookies', text: 'Użytkownik może samodzielnie usunąć lub zablokować pliki cookies w ustawieniach swojej przeglądarki internetowej. Wyłączenie niektórych plików cookies może spowodować ograniczenie funkcjonalności Serwisu.' },
           { title: '8. Ochrona danych osobowych', text: 'Informacje pozyskiwane za pomocą plików cookies mogą stanowić dane osobowe w rozumieniu RODO. Szczegółowe informacje dotyczące przetwarzania danych znajdują się w Polityce Prywatności dzikitarg.pl.' },
           { title: '9. Zmiany Polityki Cookies', text: 'Galeria Żywa zastrzega sobie prawo do wprowadzania zmian w niniejszej Polityce Cookies. Aktualna wersja dokumentu będzie publikowana na stronie internetowej dzikitarg.pl.' },
