@@ -2,6 +2,8 @@
 
 Niezależna od Base44 aplikacja marketplace: React/Vite/Tailwind, Fastify/TypeScript, PostgreSQL 16 i Prisma. Staging działa pod `https://kraczo.2ap.pl`; serwis produkcyjny działa pod `https://dzikitarg.pl`.
 
+[AGENTS.md](AGENTS.md) opisuje strukturę projektu, połączenie SSH i aktualny układ produkcji na MyDevil.
+
 ## Uruchomienie lokalne
 
 Wymagane są Node.js 22 i PostgreSQL 16.
