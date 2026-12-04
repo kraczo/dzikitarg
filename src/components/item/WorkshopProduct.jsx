@@ -135,7 +135,7 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
           </div></details>}
         </div>
       </section>
-      <section className="story"><div><div className="overline">Opis przedmiotu</div><h2>{section === 'Kubki' && /kubek/i.test(title) ? 'O tym kubku' : 'O przedmiocie'}</h2></div>
+      <section className="story"><div><div className="overline">Opis przedmiotu</div><h2>{section === 'Kubki i filiżanki' && /kubek/i.test(title) ? 'O tym kubku' : 'O przedmiocie'}</h2></div>
         <div className="storycopy">{description && <p>{description}</p>}<dl>{facts.filter(([,value])=>value).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
           {item.tags?.length > 0 && <p className="product-tags">{item.tags.map((tag,i)=><Link key={i} to={catalogUrl({q:tag})}>#{tag}</Link>)}</p>}
           {(item.lat || item.city) && <details onToggle={e=>setMapOpen(e.currentTarget.open)}><summary>Lokalizacja{item.city && ' · ' + item.city}</summary>{mapOpen && <LocationMap item={item} user={user} />}</details>}

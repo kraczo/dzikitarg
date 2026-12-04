@@ -1,11 +1,11 @@
-import { browseCollections as collections } from './catalog';
+import { browseCollections as collections, sectionLabel } from './catalog';
 
 export function storefrontCardId(itemId, shelf = '') {
   return shelf ? 'polka-' + shelf + '-' + itemId : 'kafelek-' + itemId;
 }
 
 export function resultLabel(query, section, categoryName) {
-  return query ? `Wyniki dla „${query}”` : section || categoryName;
+  return query ? `Wyniki dla „${query}”` : sectionLabel(categoryName, section) || categoryName;
 }
 
 function listParams(params) {

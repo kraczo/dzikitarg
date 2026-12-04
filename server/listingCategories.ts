@@ -2,7 +2,7 @@ import { wallDecor, wallDecorCategory } from './wallDecor.js';
 
 export const listingCategories = [
   { id: 'handmade_ceramics', label: 'Ceramika', subcategories: [
-    { id: 'handmade_ceramics_mug', label: 'Kubki' },
+    { id: 'handmade_ceramics_mug', label: 'Kubki i filiżanki' },
     { id: 'handmade_ceramics_bowl', label: 'Miski' },
     { id: 'handmade_ceramics_plate', label: 'Talerze' },
     { id: 'handmade_ceramics_platter', label: 'Patery' },
