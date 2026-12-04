@@ -73,3 +73,9 @@
 .similar-offer-link {display:inline-flex;padding-block:6px;text-decoration:underline;text-underline-offset:3px;font-size:13px}
 
 .offer-editor .draft-status {margin:-12px 0 18px}
+
+.offer-sizes {margin:16px 0;min-width:0}
+.offer-sizes legend {font-weight:600}
+.offer-size-row {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin:8px 0}
+.offer-size-row input {width:100%;min-width:0}
+.offer-sizes button {min-height:44px;text-decoration:underline}

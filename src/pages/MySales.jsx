@@ -418,6 +418,7 @@ export default function MySales() {
                     </div>
                   </div>
 
+                  {order.variant_size && <p>Rozmiar {order.variant_size} · {formatPrice(order.variant_unit_price)}/szt.</p>}
                   <p>Produkty {formatPrice(order.amount)} + dostawa {formatPrice(order.shipping_cost)} = <strong>{formatPrice(order.total_amount)}</strong></p>
                   {order.shipping_size && order.shipping_method !== 'pickup' && <p>Gabaryt InPost {order.shipping_size} · {order.quantity} szt.</p>}
                   {order.status === 'confirmed' && order.payment_method === 'arrange' &&

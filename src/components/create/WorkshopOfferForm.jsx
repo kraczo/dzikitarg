@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Eye, Image as ImageIcon } from 'lucide-react';
+import { maxSizeLength, maxSizeVariants, sizeKey, supportsSizes } from '../../../server/sizeVariants';
 import FulfillmentFields from './FulfillmentFields';
 import { shippingLabel } from '@/lib/workshop';
 import ProductGallery from '../item/ProductGallery';
@@ -20,6 +21,16 @@ export default function WorkshopOfferForm({data, setData, type, setType, images,
   const subcategory = category?.subcategories.find(option => option.id === data.subcategory);
   const auction = type==='auction';
   const priceKey = auction ? 'startingPrice' : 'price';
+  const showSizes = !auction && supportsSizes(data.subcategory);
+  const variants = showSizes ? data.size_variants || [] : [];
+  const [sizeError, setSizeError] = useState('');
+  function setVariants(rows) {
+    change('size_variants', rows);
+    setSizeError('');
+  }
+  function editVariant(index, key, value) {
+    setVariants(variants.map((row, i) => i === index ? {...row, [key]:value} : row));
+  }
   const price = editing && auction ? auctionPrice : data[priceKey];
   const change = (key,value) => setData(previous=>({...previous,[key]:value}));
 
@@ -29,6 +40,11 @@ export default function WorkshopOfferForm({data, setData, type, setType, images,
     if (!images.length && !(editing && data.allowEmptyGallery)) {
       setMissingPhoto(true);
       document.querySelector('.offer-add input')?.focus();
+      return;
+    }
+    const names = variants.map(row => sizeKey(row.size));
+    if (names.includes('') || new Set(names).size !== names.length) {
+      setSizeError('Podaj różne nazwy dla wszystkich rozmiarów.');
       return;
     }
     setReview(true);
@@ -57,10 +73,19 @@ export default function WorkshopOfferForm({data, setData, type, setType, images,
         </div>}</div>
         {editing && auction ? <p className="offer-note">Cena wynika z przebiegu licytacji.</p> : <>
         <div className="offer-pair">
-          <label className="offer-field">{auction?'Cena wywoławcza (zł)':'Cena (zł)'}<input type="number" min={editing && data.allowZeroPrice ? 0 : 0.01} step="0.01" inputMode="decimal" required placeholder="0,00" value={price} onChange={e=>change(priceKey,e.target.value)}/></label>
+          {!variants.length && <label className="offer-field">{auction?'Cena wywoławcza (zł)':'Cena (zł)'}<input type="number" min={editing && data.allowZeroPrice ? 0 : 0.01} step="0.01" inputMode="decimal" required placeholder="0,00" value={price} onChange={e=>change(priceKey,e.target.value)}/></label>}
           {auction ? <label className="offer-field"><span id="offer-duration-label">Czas trwania</span><select aria-labelledby="offer-duration-label" value={data.auctionDuration} onChange={e=>change('auctionDuration',e.target.value)}>{Object.entries(durations).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label> :
           <label className="offer-field">Liczba sztuk<input type="number" min={editing && data.allowZeroStock ? 0 : 1} step="1" required value={data.quantity} onChange={e=>change('quantity',e.target.value)}/></label>}
         </div>
+        {showSizes && <fieldset className="offer-sizes"><legend>Ceny według rozmiaru</legend>
+          {variants.map((row, i) => <div key={i} className="offer-size-row">
+            <label className="offer-field">Rozmiar<input required maxLength={maxSizeLength} placeholder="np. 30 × 40 cm" value={row.size} onChange={e=>editVariant(i,'size',e.target.value)}/></label>
+            <label className="offer-field">Cena (zł)<input type="number" inputMode="decimal" required min="0.01" max="9999999999.99" step="0.01" value={row.price} onChange={e=>editVariant(i,'price',e.target.value)}/></label>
+            <button type="button" aria-label={'Usuń rozmiar ' + (row.size || i + 1)} onClick={()=>setVariants(variants.filter((_, n)=>n!==i))}>Usuń</button>
+          </div>)}
+          {sizeError && <p role="alert" className="offer-error">{sizeError}</p>}
+          {variants.length < maxSizeVariants && <button type="button" onClick={()=>setVariants([...variants,{size:'',price:variants.length ? '' : data.price}])}>Dodaj rozmiar</button>}
+        </fieldset>}
         {auction ? <label className="offer-field">Minimalne podbicie (zł)<input type="number" min="0.01" step="0.01" required value={data.bidIncrement} onChange={e=>change('bidIncrement',e.target.value)}/></label> :
           <label className="offer-check"><input type="checkbox" checked={data.negotiable} onChange={e=>change('negotiable',e.target.checked)}/>Cena do negocjacji</label>}</>}
         </section>
@@ -74,7 +99,7 @@ export default function WorkshopOfferForm({data, setData, type, setType, images,
         <div className="offer-copy">
           {category && <p className="offer-category">{category.label}{subcategory && <> › {subcategory.label}</>}</p>}
           <h3>{data.title || 'Nazwa pracy'}</h3>
-          <p className="offer-amount">{price != null && price !== '' && Number(price)>=0 ? (auction && !editing?'Od ':'')+currency.format(price) : 'Podaj cenę'}</p>
+          {variants.length ? <ul>{variants.map((row,i)=><li key={i}>{row.size || 'Rozmiar'} · {row.price ? currency.format(row.price) : 'Podaj cenę'}</li>)}</ul> : <p className="offer-amount">{price != null && price !== '' && Number(price)>=0 ? (auction && !editing?'Od ':'')+currency.format(price) : 'Podaj cenę'}</p>}
           {shippingLabel(data.workshop) && <p>{shippingLabel(data.workshop)}</p>}
           <p className="offer-description">{data.description || 'Tutaj pojawi się opis Twojej pracy.'}</p>
         </div>

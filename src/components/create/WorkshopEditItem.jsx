@@ -4,7 +4,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { productPath } from '@/lib/productPath';
 import WorkshopOfferForm from './WorkshopOfferForm';
-import { categoriesWithOriginal, categoryFields, conditions, mainCategories, uploadPhoto } from './offerFields';
+import { supportsSizes } from '../../../server/sizeVariants';
+import { formVariants, categoriesWithOriginal, categoryFields, conditions, mainCategories, uploadPhoto } from './offerFields';
 
 import { emptyWorkshop } from '@/lib/workshop';
 import { OfferDraft, useOfferAutosave } from './OfferDraft';
@@ -15,6 +16,7 @@ function initialFields(item) {
     workshop:{...emptyWorkshop,...item.workshop},
     title: item.title || '',
     description: item.description || '',
+    size_variants: item.size_variants || [],
     price: String(item.price ?? ''),
     negotiable: item.negotiable ?? false,
     quantity: String(item.quantity ?? 1),
@@ -47,6 +49,8 @@ function Editor({ item, auction, session, account }) {
         if (before[key] !== data[key]) patch[key] = data[key];
       }
       if (item.type !== 'auction') {
+        const sizes = supportsSizes(data.subcategory) ? formVariants(data) : [];
+        if (JSON.stringify(sizes) !== JSON.stringify(before.size_variants)) patch.size_variants = sizes;
         if (Number(before.price) !== Number(data.price) || before.price === '' && data.price !== '') patch.price = Number(data.price);
         if (before.quantity !== data.quantity) patch.quantity = Number(data.quantity);
         if (before.negotiable !== data.negotiable) patch.negotiable = data.negotiable;

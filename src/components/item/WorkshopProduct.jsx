@@ -16,6 +16,7 @@ import { homeReturnUrl } from '../storefront/homeReturn';
 import { storefrontReturn } from '../storefront/offerNavigation';
 import { studioName, studioPath } from '@/lib/studioPath';
 import ProductListPicker from './ProductListPicker';
+import SizePicker from './SizePicker';
 import ProductGallery from './ProductGallery';
 import SimilarItems from './SimilarItems';
 import LocationMap from './LocationMap';
@@ -29,6 +30,9 @@ const money = value => value == null ? 'Cena niepodana' : Number(value).toLocale
 export default function WorkshopProduct({ item, user, seller, favorite, save, follow, toggleFollow, contact, negotiate, buy, bid, condition, era, reviewCount, soldCount }) {
   const navigate = useNavigate();
   const [mapOpen, setMapOpen] = useState(false);
+  const variants = item.size_variants || [];
+  const [selectedSize, setSelectedSize] = useState('');
+  const selected = variants.find(option => option.size === selectedSize);
   const [ended, setEnded] = useState(false);
   const isAuction = item.type === 'auction';
   const active = bid.auction?.status === 'active' && (!bid.auction.end_time || new Date(bid.auction.end_time) > new Date()) && !ended;
@@ -92,7 +96,8 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
           <div className="overline">{quoted?.[1] || section || category?.name || categoryNames[item.category] || 'Przedmiot'}</div>
           <h1 id="product-title">{headline.length > 0 && headline.join(' ') + ' '}<em>{accent}</em></h1>
           {intro && <p className="summary">{intro.length > 180 ? intro.slice(0,177).trimEnd() + '…' : intro}</p>}
-          <div className="price-line"><strong>{money(isAuction ? bid.auction?.current_bid || bid.auction?.starting_price || item.price : item.price)}</strong><span><i style={{opacity:available ? 1 : .4}} />{stock}</span></div>
+          {variants.length > 0 && <SizePicker variants={variants} value={selected?.size || ''} onChange={setSelectedSize}/>}
+          <div className="price-line"><strong>{variants.length > 0 && !selected && 'od '}{money(isAuction ? bid.auction?.current_bid || bid.auction?.starting_price || item.price : selected?.price ?? item.price)}</strong><span><i style={{opacity:available ? 1 : .4}} />{stock}</span></div>
           {shippingLabel(item.workshop) && <p className="shipping-label">{shippingLabel(item.workshop)}</p>}
           {available && !isAuction && <div className="delivery-terms">
             <p>{fees.paczkomat !== null && 'Paczkomat ' + formatGrosz(fees.paczkomat) + ' · '}{fees.courier !== null && 'Kurier ' + formatGrosz(fees.courier) + ' · '}{size === 'pickup_only' ? 'Tylko odbiór osobisty' : 'Gabaryt ' + size + ' za sztukę'}</p>
@@ -106,7 +111,7 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
 
           <div className="action-row">
             {available && isAuction && user && <input aria-label="Twoja oferta w złotych" type="number" min={bid.min} step=".01" value={bid.amount} onChange={e=>bid.setAmount(e.target.value)} placeholder={String(bid.min)} />}
-            {available && <button className="buy-btn" onClick={isAuction ? bid.submit : buy} disabled={isAuction && user && (!Number.isFinite(parseFloat(bid.amount)) || Number(bid.amount)<bid.min || bid.pending)}>
+            {available && <button className="buy-btn" onClick={isAuction ? bid.submit : () => buy(selected?.size)} disabled={(variants.length > 0 && !selected) || isAuction && user && (!Number.isFinite(parseFloat(bid.amount)) || Number(bid.amount)<bid.min || bid.pending)}>
               {isAuction ? user ? 'Licytuj' : 'Zaloguj się, aby licytować' : 'Kup teraz'} <ArrowRight size={18} /></button>}
             <button className="save" disabled={save.pending} aria-label={favorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'} aria-pressed={!!favorite} onClick={save.run}><Heart size={21}/></button>
           </div>

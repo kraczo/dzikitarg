@@ -7,6 +7,7 @@ import { useNoIndex } from '@/lib/useSeoMeta';
 import { productPath } from '@/lib/productPath';
 import { createPageUrl } from '../utils';
 import { ArrowLeft, MapPin, Check, Package, Truck, User, Phone, MessageCircle, Smartphone, CreditCard } from 'lucide-react';
+import SizePicker from '@/components/item/SizePicker';
 import PaczkomatPicker from '@/components/create/PaczkomatPicker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,11 +26,13 @@ const paymentMethods = [
 ];
 
 export default function Checkout() {
-  const itemId = new URLSearchParams(window.location.search).get('id');
-  return <OrderForm key={itemId} itemId={itemId}/>;
+  const params = new URLSearchParams(useLocation().search);
+  const itemId = params.get('id');
+  const requestedSize = params.get('rozmiar') || '';
+  return <OrderForm key={JSON.stringify([itemId, requestedSize])} itemId={itemId} requestedSize={requestedSize}/>;
 }
 
-function OrderForm({ itemId }) {
+function OrderForm({ itemId, requestedSize }) {
   useNoIndex();
   const navigate = useNavigate();
   const {state} = useLocation();
@@ -71,13 +74,18 @@ function OrderForm({ itemId }) {
   });
 
   const item = receiptItem || listing;
+  const [sizeChoice, setSizeChoice] = useState(requestedSize);
+  const variants = item?.size_variants || [];
+  const variant = variants.find(option => option.size === sizeChoice);
+  const unitPrice = variant?.price ?? item?.price ?? 0;
+  const needsSize = !variant && (variants.length > 0 || Boolean(sizeChoice));
   const size = effectiveSize(item?.shipping_size);
   const fees = { ...tariffs[size], pickup: 0 };
   const deliveries = shippingMethods.filter(method => fees[method.id] !== null);
   const shippingMethod = deliveries.find(method => method.id === preferredShipping)?.id ?? deliveries[0].id;
   const deliveryFee = fees[shippingMethod] * quantity;
-  const total = Math.round(Number(item?.price ?? 0) * 100) * quantity + deliveryFee;
-  const quote = { checkout_key: checkoutKey, total_grosz: total };
+  const total = Math.round(unitPrice * 100) * quantity + deliveryFee;
+  const quote = { ...(variant && {variant_size:variant.size}), checkout_key: checkoutKey, total_grosz: total };
   const availableMethods = paymentMethods.filter(method => item?.available_payment_methods?.includes(method.id));
   const selectedMethod = availableMethods.find(method => method.id === preferredMethod) ?? availableMethods[0];
   const paymentMethod = selectedMethod?.id ?? 'arrange';
@@ -174,7 +182,7 @@ function OrderForm({ itemId }) {
   }
 
   const orderedQty = receipt?.quantity ?? quantity;
-  const goods = receipt ? Math.round(receipt.amount * 100) : Math.round(item.price * 100) * quantity;
+  const goods = receipt ? Math.round(receipt.amount * 100) : Math.round(unitPrice * 100) * quantity;
   const delivery = receipt?.shipping_method ?? shippingMethod;
   const chargedFee = receipt ? Math.round(receipt.shipping_cost * 100) : deliveryFee;
   const destination = receipt ? [receipt.shipping_address, [receipt.shipping_postal, receipt.shipping_city].filter(Boolean).join(' ')] : [formData.address, [formData.postal, formData.city].filter(Boolean).join(' ')];
@@ -184,7 +192,8 @@ function OrderForm({ itemId }) {
     <h2>Podsumowanie zamówienia</h2>
     <p>{item.title}</p>
     <dl>
-      <div><dt>Wartość produktów</dt><dd>{orderedQty} × {formatGrosz(receipt ? goods / orderedQty : Math.round(item.price * 100))} = {formatGrosz(goods)}</dd></div>
+      {(receipt?.variant_size || variant?.size) && <div><dt>Rozmiar</dt><dd>{receipt?.variant_size || variant.size}</dd></div>}
+      <div><dt>Wartość produktów</dt><dd>{orderedQty} × {formatGrosz(receipt ? goods / orderedQty : Math.round(unitPrice * 100))} = {formatGrosz(goods)}</dd></div>
       <div><dt>Sposób dostawy</dt><dd>{shippingMethods.find(method => method.id === delivery).label}</dd></div>
       {delivery === 'courier' && destination[0] && <div><dt>Adres dostawy</dt><dd>{destination.filter(Boolean).join(', ')}</dd></div>}
       {delivery === 'paczkomat' && locker && <div><dt>Kod punktu InPost</dt><dd>{locker}<span className="block">{receipt?.pickup_point_address ?? formData.pickupPointAddress}</span></dd></div>}
@@ -268,14 +277,16 @@ function OrderForm({ itemId }) {
           />
           <div className="flex-1">
             <h3 className="font-semibold text-[#f5f0e8] mb-1">{item.title}</h3>
-            <p className="text-2xl font-bold text-[#c4a77d]">{(Number(item.price) * quantity).toLocaleString('pl-PL')} zł</p>
-            <p className="text-xs text-[#8b8580]">{quantity} × {Number(item.price).toLocaleString('pl-PL')} zł</p>
+            <p className="text-2xl font-bold text-[#c4a77d]">{(unitPrice * quantity).toLocaleString('pl-PL')} zł</p>
+            <p className="text-xs text-[#8b8580]">{quantity} × {unitPrice.toLocaleString('pl-PL')} zł</p>
             
           </div>
         </div>
       </div>
 
-      <form className="px-4 space-y-4" onSubmit={event => { event.preventDefault(); if (!sendRequest.isPending) sendRequest.mutate(); }}>
+      <form className="px-4 space-y-4" onSubmit={event => { event.preventDefault(); if (!needsSize && !sendRequest.isPending) sendRequest.mutate(); }}>
+        {variants.length > 0 && <SizePicker variants={variants} value={variant?.size || ''} onChange={setSizeChoice}/>}
+        {needsSize && sizeChoice && <p role="alert">Wybrany rozmiar jest już niedostępny. <Link to={returnHref}>Wróć do oferty</Link></p>}
         {item.quantity > 1 && <div>
           <Label htmlFor="quantity" className="text-[#8b8580] text-sm">Liczba sztuk (dostępnych: {item.quantity})</Label>
           <Input id="quantity" required type="number" min="1" max={Math.min(100, item.quantity)} step="1" value={quantity || ''}
@@ -432,7 +443,7 @@ function OrderForm({ itemId }) {
 
         <Button
           type="submit"
-          disabled={sendRequest.isPending}
+          disabled={sendRequest.isPending || needsSize}
           className="w-full h-12 bg-[#c23a3a] hover:bg-[#d44a4a] text-white font-bold mt-2"
         >
           {sendRequest.isPending ? (

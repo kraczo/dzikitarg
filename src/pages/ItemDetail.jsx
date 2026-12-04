@@ -290,12 +290,13 @@ function ItemContent({ itemId }) {
   }
 
   const checkout = '/Checkout?id=' + encodeURIComponent(item.id);
-  function openCheckout() {
-    navigate(checkout, {state:{fromProduct:{id:item.id, index:window.history.state?.idx}}});
+  function openCheckout(variantSize) {
+    const target = typeof variantSize === 'string' ? checkout + '&rozmiar=' + encodeURIComponent(variantSize) : checkout;
+    navigate(target, {state:{fromProduct:{id:item.id, index:window.history.state?.idx}}});
   }
   const login = () => base44.auth.redirectToLogin(canonical);
   return (<>
-    {prototypeSite ? <WorkshopProduct item={item} user={user} seller={sellerInfo} favorite={favorite}
+    {prototypeSite ? <WorkshopProduct key={item.id} item={item} user={user} seller={sellerInfo} favorite={favorite}
       save={{pending:toggleFavorite.isPending, run:()=>user ? toggleFavorite.mutate() : login()}}
       follow={sellerFollow} toggleFollow={()=>user ? toggleSellerFollow.mutate() : login()}
       contact={similar=>{setSimilarRequest(similar===true); setShowContactModal(true);}} negotiate={()=>user ? setShowNegotiateModal(true) : login()}

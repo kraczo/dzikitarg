@@ -101,6 +101,7 @@ export default function MyOrders() {
                     <h3 className="font-semibold text-[#f5f0e8] mb-1 line-clamp-1">
                       {item?.title || 'Przedmiot'}
                     </h3>
+                    {order.variant_size && <p>Rozmiar {order.variant_size} · {order.variant_unit_price.toLocaleString('pl-PL')} zł/szt.</p>}
                     <p className="text-lg font-bold text-[#c4a77d]">
                       {(order.total_amount ?? order.amount)?.toLocaleString('pl-PL')} zł
                     </p>

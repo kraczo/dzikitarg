@@ -6,6 +6,10 @@ import { listingCategories, listingCategoryId } from '../../../server/listingCat
 export const mainCategories = listingCategories
   .map(c => ({ id: c.id, label: c.label, parent: 'handmade', subcategories: c.subcategories || [] }));
 
+export function formVariants(data) {
+  return (data.size_variants || []).map(({size, price}) => ({size:size.trim(), price:Number(price)}));
+}
+
 const photoTypes = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif',
   webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', avif: 'image/avif',

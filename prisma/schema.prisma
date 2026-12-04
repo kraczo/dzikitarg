@@ -230,6 +230,7 @@ model Item {
   title       String
   description String?
   price       Decimal       @db.Decimal(12, 2)
+  sizeVariants Json?        @map("size_variants")
   category    String
   subcategory String?
   tags        String[]      @default([])
@@ -379,6 +380,8 @@ model Order {
   shippingCost    Decimal            @default(0) @db.Decimal(12, 2) @map("shipping_cost")
   totalAmount     Decimal            @db.Decimal(12, 2) @map("total_amount")
   shippingSize String? @map("shipping_size")
+  variantSize String? @map("variant_size")
+  variantUnitPrice Decimal? @db.Decimal(12, 2) @map("variant_unit_price")
   checkoutKey String? @unique @map("checkout_key")
   paymentMethod   String             @default("blik") @map("payment_method")
   paymentStatus   OrderPaymentStatus @default(PENDING) @map("payment_status")

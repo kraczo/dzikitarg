@@ -18,7 +18,8 @@ import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import WorkshopOfferForm from '@/components/create/WorkshopOfferForm';
 import CitySearch from '@/components/create/CitySearch';
-import { categoriesWithOriginal, categoryFields, mainCategories, uploadPhoto } from '@/components/create/offerFields';
+import { supportsSizes } from '../../server/sizeVariants';
+import { formVariants, categoriesWithOriginal, categoryFields, mainCategories, uploadPhoto } from '@/components/create/offerFields';
 
 import { OfferDraft, useOfferAutosave } from '@/components/create/OfferDraft';
 
@@ -29,6 +30,7 @@ const emptyFields = {
   title: '',
   description: '',
   price: '',
+  size_variants: [],
   category: '',
   subcategory: '',
   style: '',
@@ -87,6 +89,7 @@ function CreateForm({ source, session, account }) {
     if (!source) return emptyFields;
     return {
       ...emptyFields, ...categoryFields(source), description: source.description || '',
+      size_variants: source.size_variants || [],
       price: String(source.price ?? ''), startingPrice: String(source.price ?? ''),
       originalCategory: { category: source.category, subcategory: source.subcategory },
     };
@@ -146,6 +149,7 @@ function CreateForm({ source, session, account }) {
     mutationFn: async () => {
       const item = await base44.entities.Item.create({
         ...(prototypeSite ? {workshop:formData.workshop} : {}),
+        ...(prototypeSite && type === 'listing' && supportsSizes(formData.subcategory) ? {size_variants:formVariants(formData)} : {}),
         title: formData.title,
         description: formData.description,
         price: type === 'auction' ? parseFloat(formData.startingPrice) : parseFloat(formData.price),
