@@ -1,3 +1,5 @@
+import { base44 } from '@/api/base44Client';
+import { AccountGreeting, AccountLinks } from './AccountNavigation';
 import BrandLogo from '@/components/BrandLogo';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
@@ -56,7 +58,18 @@ export default function StorefrontHeader({ user, query, searchInputRef, onSearch
       <form role="search" onSubmit={e => { e.preventDefault(); close(); onSearch(text.trim(), e.currentTarget.querySelector('button')); }}>
         <Search size={19}/><input ref={searchInputRef} type="search" aria-label="Szukaj rękodzieła" placeholder="Czego szukasz?" value={text} onChange={e => setText(e.target.value)}/><button id="szukaj-rekodziela" type="submit">Szukaj</button>
       </form>
-      <Link className="account" aria-label={user ? 'Moje konto' : 'Zaloguj się'} to={user ? '/Profile' : '/login'}><UserRound/><span>{user ? 'Moje konto' : 'Zaloguj się'}</span></Link>
+      {user ? <div className="account-control">
+        <button type="button" className="account-trigger" aria-expanded={open === 'account'} aria-controls="header-account-menu"
+          onClick={e => toggle('account',e.currentTarget)}>
+          <UserRound size={20} aria-hidden="true"/>
+          <span className="account-caption"><strong><AccountGreeting user={user}/></strong><span>Moje konto</span></span>
+          <ChevronDown size={16} aria-hidden="true"/>
+        </button>
+        <nav id="header-account-menu" aria-label="Menu konta" hidden={open !== 'account'} onClick={close}>
+          <AccountLinks admin={user.role === 'admin'}/>
+          <button type="button" onClick={() => base44.auth.logout('/')}>Wyloguj się</button>
+        </nav>
+      </div> : <Link className="account" aria-label="Zaloguj się" to="/login"><UserRound/><span>Zaloguj się</span></Link>}
       <Link className="sell-button" to={user ? '/CreateItem' : '/login?returnTo=%2FCreateItem'}><Plus size={17}/>Sprzedawaj</Link>
       <LanguageSwitcher />
       <button type="button" className="theme-toggle" aria-label={themeLabel} title={themeLabel} onClick={toggleTheme}>
@@ -70,7 +83,7 @@ export default function StorefrontHeader({ user, query, searchInputRef, onSearch
       const Icon = icons[c.id];
       const id = 'kategoria-' + c.id;
       return <div key={id} className="category-choice"
-        onPointerEnter={e => { if (e.pointerType === 'mouse' && open !== 'menu' && open !== c.name) { trigger.current=e.currentTarget.querySelector('button'); setOpen(c.name); setPinned(false); } }}>
+        onPointerEnter={e => { if (e.pointerType === 'mouse' && open !== 'menu' && open !== 'account' && open !== c.name) { trigger.current=e.currentTarget.querySelector('button'); setOpen(c.name); setPinned(false); } }}>
         <Link id={id} to={'/?' + new URLSearchParams({kategoria:c.name})}
           onClick={e => {
             if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

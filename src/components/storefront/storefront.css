@@ -157,3 +157,23 @@
 @media (max-width: 374px) {
   .workshop .browse-filters { grid-template-columns: minmax(0, 1fr); }
 }
+
+.workshop .account-control {position:relative;min-width:0}
+.workshop .account-trigger {display:flex;align-items:center;gap:8px;min-height:44px;text-align:left}
+.workshop .account-trigger svg {flex:none}
+.workshop .account-caption {display:grid;min-width:0;max-width:16ch}
+.workshop .account-caption strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.workshop .account-caption > span {color:var(--muted);font-size:12px}
+.workshop .account-trigger[aria-expanded=true] > svg:last-child {transform:rotate(180deg)}
+.workshop #header-account-menu:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.workshop #header-account-menu {position:absolute;right:0;top:100%;z-index:35;width:360px;padding:8px;gap:4px;border:1px solid var(--line);border-radius:8px;background:var(--paper);box-shadow:0 12px 25px #22150e24}
+.workshop #header-account-menu :is(a,button) {display:flex;align-items:center;min-height:44px;padding:8px 12px;text-align:left;border-radius:4px}
+.workshop #header-account-menu :is(a,button):hover,.workshop #header-account-menu a.active {color:var(--rust);background:var(--night-panel,#f2eade)}
+.workshop .account-control :is(button,a):focus-visible {outline:2px solid var(--rust);outline-offset:-2px}
+@media(max-width:700px){
+  .workshop .mast:has(.account-control) {grid-template-columns:20px minmax(0,1fr) auto auto}
+  .workshop .account-control {grid-column:1/-1;grid-row:3}
+  .workshop .account-trigger {width:100%;padding:4px 8px;background:var(--night-panel,#f2eade);border-radius:5px}
+  .workshop .account-caption {flex:1;max-width:none}
+  .workshop #header-account-menu {position:static;width:100%;box-shadow:none;margin-top:4px}
+}

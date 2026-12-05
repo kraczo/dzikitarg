@@ -1,3 +1,4 @@
+import { AccountGreeting } from '@/components/storefront/AccountNavigation';
 import { hasStudioContent } from '../../server/studioContent';
 import PaymentDetailsNotice from '@/components/profile/PaymentDetailsNotice';
 import { productPath } from '@/lib/productPath';
@@ -135,7 +136,7 @@ export default function Profile() {
           <div className="flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-xl font-bold text-[#f5f0e8]">
-                {user.display_name || user.full_name || 'Użytkownik'}
+                <AccountGreeting user={user}/>
               </h1>
               {user.portfolio_active && (
                 <Link to="/ArtistPortfolio" className="flex items-center gap-1 px-2 py-0.5 bg-[#c4a77d]/20 border border-[#c4a77d]/40 rounded-full">
