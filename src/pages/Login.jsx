@@ -1,3 +1,4 @@
+import { authErrorMessage } from "@/lib/authErrorMessage";
 import LegacyAccountNotice from '@/components/LegacyAccountNotice';
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
@@ -39,7 +40,7 @@ export default function Login() {
         setRequiresReset(true);
         setError("To konto zostało przeniesione z zreki.pl. Ustaw nowe hasło, aby się zalogować.");
       } else {
-        setError(err.message === "invalid_credentials" ? "Nieprawidłowy e-mail lub hasło." : (err.message || "Nie udało się zalogować."));
+        setError(authErrorMessage(err));
       }
     } finally {
       setLoading(false);

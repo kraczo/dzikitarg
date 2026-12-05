@@ -1,3 +1,4 @@
+import { authErrorMessage } from "@/lib/authErrorMessage";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -22,6 +23,10 @@ export default function Register() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    if (password.length < 12 || password.length > 128) {
+      setError("Hasło musi mieć od 12 do 128 znaków.");
+      return;
+    }
     if (password !== confirmPassword) {
       setError("Podane hasła różnią się");
       return;
@@ -31,7 +36,7 @@ export default function Register() {
       await base44.auth.register({ email, password });
       setShowOtp(true);
     } catch (err) {
-      setError(err.message || "Nie udało się zarejestrować konta");
+      setError(authErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -47,7 +52,7 @@ export default function Register() {
       }
       window.location.href = "/";
     } catch (err) {
-      setError(err.message || "Niepoprawny kod weryfikacyjny");
+      setError(authErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -62,7 +67,7 @@ export default function Register() {
         description: "Nowy kod znajdziesz w wiadomości e-mail.",
       });
     } catch (err) {
-      setError(err.message || "Nie udało się ponownie wysłać kodu");
+      setError(authErrorMessage(err));
     }
   };
 
@@ -78,7 +83,7 @@ export default function Register() {
         subtitle={`Kod został wysłany na adres ${email}`}
       >
         {error && (
-          <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+          <div role="alert" className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
             {error}
           </div>
         )}
@@ -157,7 +162,7 @@ export default function Register() {
       </div>
 
       {error && (
-        <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+        <div role="alert" className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
           {error}
         </div>
       )}
@@ -186,6 +191,9 @@ export default function Register() {
             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
             <Input
               id="password"
+              minLength={12}
+              maxLength={128}
+              aria-describedby="password-hint"
               type="password"
               autoComplete="new-password"
               placeholder="••••••••"
@@ -195,6 +203,7 @@ export default function Register() {
               required
             />
           </div>
+          <p id="password-hint" className="text-xs text-muted-foreground">Hasło musi mieć od 12 do 128 znaków.</p>
         </div>
         <div className="space-y-2">
           <Label htmlFor="confirm">Powtórz hasło</Label>

@@ -85,6 +85,8 @@ export async function buildServer() {
       : splitBrand && ['/', '/index.html'].includes(request.url.split('?')[0]) ? 'legacy-home.html' : 'index.html'));
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof OrderFlowError) return reply.code(error.statusCode).send({ error: error.message });
+    if (error instanceof z.ZodError) return reply.code(400).send({error:'invalid_request'});
+    if ((error as {statusCode?:number}).statusCode === 429) return reply.code(429).send({error:'too_many_requests'});
     request.log.error(error);
     const statusCode = (error as { statusCode?: number }).statusCode;
     reply.status(statusCode && statusCode < 500 ? statusCode : 500).send({ error: 'internal_error', requestId: request.id });

@@ -1,3 +1,4 @@
+import { authErrorMessage } from "@/lib/authErrorMessage";
 import React, { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -28,7 +29,7 @@ export default function ResetPassword() {
       await base44.auth.resetPassword({ resetToken, newPassword });
       window.location.href = "/login";
     } catch (err) {
-      setError(err.message || "Nie udało się ustawić hasła");
+      setError(authErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -66,13 +67,13 @@ export default function ResetPassword() {
       )}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="password">Nowe hasło</Label>
+          <Label htmlFor="password">Nowe hasło (12–128 znaków)</Label>
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
             <Input
               id="password"
               type="password"
-              autoComplete="new-password"
+              autoComplete="new-password" minLength={12} maxLength={128}
               autoFocus
               placeholder="••••••••"
               value={newPassword}

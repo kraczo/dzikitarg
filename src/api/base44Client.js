@@ -1,3 +1,6 @@
+import { createElement } from 'react';
+import { toast } from '@/components/ui/use-toast';
+import { SupportContact, supportMessage } from '@/components/SupportError';
 import { changePending } from '@/lib/requestActivity';
 
 let csrfToken;
@@ -25,6 +28,15 @@ async function api(url, options = {}, showProgress = true) {
     const data = response.status === 204 ? null : await response.json().catch(() => null);
     if (!response.ok) throw new ApiError(data?.error || `HTTP ${response.status}`, response.status, data);
     return data;
+  } catch (error) {
+    const unexpected = !(error instanceof ApiError) || error.status >= 500 || error.message === 'internal_error';
+    const authForm = /^\/api\/auth\/(register|login|email\/|password\/)/.test(url);
+    const rejectedAction = options.method && !['GET','HEAD','OPTIONS'].includes(options.method) && error.status >= 400;
+    if (showProgress && (unexpected || rejectedAction) && !authForm) {
+      toast({title:unexpected ? supportMessage : 'Nie udało się wykonać tej czynności.', description:createElement(SupportContact), variant:'destructive'});
+    }
+    if (!(error instanceof ApiError)) throw new ApiError(supportMessage, 0);
+    throw error;
   } finally {
     if (showProgress) changePending(-1);
   }

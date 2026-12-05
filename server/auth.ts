@@ -56,35 +56,83 @@ export async function currentUser(request: FastifyRequest) {
   return session.user;
 }
 
+async function sendVerificationCode(user: {id:string; email:string}, request: FastifyRequest) {
+  const code = otp();
+  const tokenHash = hash(user.id + ':' + code);
+  const expiresAt = new Date(Date.now() + 15 * 60_000);
+  await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id} FOR UPDATE`;
+    await tx.authToken.deleteMany({where:{userId:user.id, purpose:'EMAIL_VERIFY', usedAt:null}});
+    await tx.authToken.upsert({
+      where:{tokenHash}, create:{userId:user.id, purpose:'EMAIL_VERIFY', tokenHash, expiresAt}, update:{expiresAt, usedAt:null},
+    });
+  });
+  try {
+    await sendMail(user.email, `Kod potwierdzający — ${serviceName}`, `Twój kod potwierdzający: ${code}\n\nKod jest ważny przez 15 minut.`);
+    return true;
+  } catch (error) {
+    request.log.warn({code:(error as NodeJS.ErrnoException).code}, 'Verification email delivery failed');
+    return false;
+  }
+}
+
 export async function registerAuthRoutes(app: FastifyInstance) {
   app.get('/api/auth/me', async (request, reply) => { const user = await currentUser(request); return user ? { user: publicUser(user) } : reply.code(401).send({ error: 'unauthorized' }); });
   app.post('/api/auth/register', { onRequest: app.csrfProtection, config: { rateLimit: { max: 5, timeWindow: '1 hour' } } }, async (request, reply) => {
-    const input = credentials.parse(request.body); const email = input.email.toLowerCase();
-    const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) return reply.code(409).send({ error: 'email_in_use' });
-    const user = await prisma.user.create({ data: { email, passwordHash: await argon2.hash(input.password), passwordResetRequired: false, status: 'ACTIVE' } });
-    const code = otp();
-    await prisma.authToken.create({ data: { userId: user.id, purpose: 'EMAIL_VERIFY', tokenHash: hash(code), expiresAt: new Date(Date.now() + 15 * 60_000) } });
-    await sendMail(email, `Kod potwierdzający — ${serviceName}`, `Twój kod potwierdzający: ${code}\n\nKod jest ważny przez 15 minut.`);
+    const parsed = credentials.safeParse(request.body);
+    if (!parsed.success) {
+      const field = parsed.error.issues[0]?.path[0];
+      return reply.code(400).send({error:field === 'password' ? 'invalid_password_length' : 'invalid_email'});
+    }
+    const {password} = parsed.data;
+    const email = parsed.data.email.toLowerCase();
+    let user = await prisma.user.findUnique({where:{email}});
+    let created = false;
+    if (!user) {
+      try {
+        user = await prisma.user.create({data:{email, passwordHash:await argon2.hash(password), passwordResetRequired:false, status:'ACTIVE'}});
+        created = true;
+      } catch (error) {
+        if ((error as {code?:string}).code !== 'P2002') throw error;
+        user = await prisma.user.findUniqueOrThrow({where:{email}});
+      }
+    }
+    if (!created && (user.emailVerifiedAt || user.status !== 'ACTIVE' || user.passwordResetRequired ||
+        !user.passwordHash || !await argon2.verify(user.passwordHash,password))) {
+      return reply.code(409).send({error:'email_in_use'});
+    }
+    if (!await sendVerificationCode(user,request)) return reply.code(503).send({error:'verification_email_unavailable'});
     return reply.code(201).send({ ok: true });
   });
   app.post('/api/auth/email/verify', { onRequest: app.csrfProtection, config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } }, async (request, reply) => {
     const input = z.object({ email: z.string().trim().email(), code: z.string().regex(/^\d{6}$/) }).parse(request.body);
     const user = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
-    if (!user) return reply.code(400).send({ error: 'invalid_or_expired_code' });
-    const record = await prisma.authToken.findFirst({ where: { userId: user.id, purpose: 'EMAIL_VERIFY', tokenHash: hash(input.code), usedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' } });
-    if (!record) return reply.code(400).send({ error: 'invalid_or_expired_code' });
-    const verified = await prisma.$transaction(async tx => { await tx.authToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }); return tx.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } }); });
+    if (!user || user.status !== 'ACTIVE' || user.emailVerifiedAt || user.passwordResetRequired) return reply.code(400).send({ error: 'invalid_or_expired_code' });
+    const verified = await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id} FOR UPDATE`;
+      const record = await tx.authToken.findFirst({where:{userId:user.id, purpose:'EMAIL_VERIFY',
+        tokenHash:{in:[hash(user.id + ':' + input.code), hash(input.code)]}, usedAt:null, expiresAt:{gt:new Date()}}});
+      if (!record) return null;
+      const changed = await tx.user.updateMany({where:{id:user.id,emailVerifiedAt:null,status:'ACTIVE',passwordResetRequired:false},data:{emailVerifiedAt:new Date()}});
+      if (!changed.count) return null;
+      await tx.authToken.deleteMany({where:{userId:user.id,purpose:'EMAIL_VERIFY'}});
+      return tx.user.findUniqueOrThrow({where:{id:user.id}});
+    });
+    if (!verified) return reply.code(400).send({error:'invalid_or_expired_code'});
     await createSession(reply, user.id, request); return { user: publicUser(verified) };
   });
-  app.post('/api/auth/email/resend', { onRequest: app.csrfProtection, config: { rateLimit: { max: 3, timeWindow: '1 hour' } } }, async (request) => {
+  app.post('/api/auth/email/resend', { onRequest: app.csrfProtection, config: { rateLimit: { max: 3, timeWindow: '1 hour' } } }, async (request, reply) => {
     const email = z.object({ email: z.string().trim().email() }).parse(request.body).email.toLowerCase();
     const user = await prisma.user.findUnique({ where: { email } });
-    if (user) { const code = otp(); await prisma.authToken.deleteMany({ where: { userId: user.id, purpose: 'EMAIL_VERIFY', usedAt: null } }); await prisma.authToken.create({ data: { userId: user.id, purpose: 'EMAIL_VERIFY', tokenHash: hash(code), expiresAt: new Date(Date.now() + 15 * 60_000) } }); await sendMail(email, `Nowy kod potwierdzający — ${serviceName}`, `Twój kod potwierdzający: ${code}\n\nKod jest ważny przez 15 minut.`); }
+    if (user?.status === 'ACTIVE' && !user.emailVerifiedAt && !user.passwordResetRequired && user.passwordHash && !await sendVerificationCode(user,request)) {
+      return reply.code(503).send({error:'verification_email_unavailable'});
+    }
     return { ok: true };
   });
   app.post('/api/auth/login', { onRequest: app.csrfProtection, config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } }, async (request, reply) => {
-    const input = credentials.parse(request.body); const user = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
+    const parsed = credentials.safeParse(request.body);
+    if (!parsed.success) return reply.code(401).send({ error:'invalid_credentials' });
+    const input = parsed.data; const user = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
     if (!user) return reply.code(401).send({ error: 'invalid_credentials' });
     if (user.status !== 'ACTIVE') return reply.code(403).send({ error: 'account_unavailable' });
     if (user.passwordResetRequired && !user.passwordHash) return reply.code(403).send({ error: 'password_reset_required' });

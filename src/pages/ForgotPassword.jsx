@@ -1,3 +1,4 @@
+import { authErrorMessage } from "@/lib/authErrorMessage";
 import React, { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -21,8 +22,8 @@ export default function ForgotPassword() {
     try {
       await base44.auth.resetPasswordRequest(email);
       setSent(true);
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed(authErrorMessage(error));
     } finally {
       setLoading(false);
     }
@@ -45,7 +46,7 @@ export default function ForgotPassword() {
         </p>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
-          {failed && <p role="alert" className="text-sm text-destructive">Nie udało się wysłać prośby o nowe hasło. Spróbuj ponownie za chwilę.</p>}
+          {failed && <p role="alert" className="text-sm text-destructive">{failed}</p>}
           <div className="space-y-2">
             <Label htmlFor="email">Adres e-mail</Label>
             <div className="relative">
