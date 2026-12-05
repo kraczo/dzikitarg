@@ -7,8 +7,11 @@ class ApiError extends Error {
 }
 async function getCsrf() {
   if (csrfToken) return csrfToken;
-  const response = await fetch('/api/csrf', { credentials: 'include' });
-  csrfToken = (await response.json()).csrfToken;
+  csrfToken = fetch('/api/csrf', { credentials: 'include' }).then(async response => {
+    if (!response.ok) throw new Error('csrf_unavailable');
+    const data = await response.json();
+    return data.csrfToken;
+  }).catch(error => { csrfToken = undefined; throw error; });
   return csrfToken;
 }
 async function api(url, options = {}, showProgress = true) {
@@ -85,6 +88,15 @@ export const base44 = {
         throw error;
       }
     },
+    async clicks(report) {
+      try {
+        return await api('/api/activity/clicks', {method:'POST', body:JSON.stringify(report), keepalive:true}, false);
+      } catch (error) {
+        if (error.status === 403) csrfToken = undefined;
+        throw error;
+      }
+    },
+    accounts: range => api('/api/admin/activity/accounts?' + new URLSearchParams(range), {}, false),
     summary: () => api('/api/admin/activity', {}, false),
     history: range => api('/api/admin/activity/history?' + new URLSearchParams(range), {}, false),
   },

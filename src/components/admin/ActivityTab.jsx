@@ -1,3 +1,4 @@
+import AccountActivity from './AccountActivity';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -123,23 +124,24 @@ export default function ActivityTab() {
           <p className="text-sm">Każde załadowanie lub odświeżenie strony przez zalogowanych i gości zwiększa licznik. Przejścia bez przeładowania strony są pomijane.</p>
           {data.totals[30].viewsSince && <p className="text-xs">Pomiar wejść od {fullDate(data.totals[30].viewsSince)}.</p>}
         </section>
+        <AccountActivity today={today} rangeStart={custom ? applied?.from : rangeStart} rangeEnd={custom ? applied?.to : today}/>
         <details>
           <summary className="mb-2 cursor-pointer text-sm font-semibold">Aktywność kont i gości teraz</summary>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
             ['Konta online', data.online, 'Ostatnie 5 minut'],
             ['Konta dzisiaj', data.today, 'Od północy czasu polskiego'],
-            ['Goście online', data.guests.online, 'Ostatnie 5 minut'],
-            ['Goście dzisiaj', data.guests.today, 'Od północy czasu polskiego'],
+            ['Goście online (ze zgodą)', data.guests.online, 'Ostatnie 5 minut'],
+            ['Goście dzisiaj (ze zgodą)', data.guests.today, 'Od północy czasu polskiego'],
           ].map(([label, count, detail]) => (
             <div key={label} className="rounded-xl bg-[#2d2a26] p-4">
               <h3 className="text-sm font-medium">{label}</h3>
-              <p className="my-1 text-3xl font-bold tabular-nums">{count}</p>
+              <p className="my-1 text-3xl font-bold tabular-nums">{count ?? 'Brak danych'}</p>
               <p className="text-xs">{detail}</p>
             </div>
           ))}
         </div>
-        <p className="text-sm">Goście to przeglądarki, które wyraziły zgodę na pomiar i odwiedziły serwis bez logowania.</p>
+        <p className="text-sm">Gości liczymy raz na przeglądarkę po włączeniu pomiaru w polityce cookies. Zero oznacza brak zarejestrowanych przeglądarek ze zgodą.</p>
         </details>
         <div className="rounded-xl bg-[#2d2a26] p-4">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
@@ -187,7 +189,7 @@ export default function ActivityTab() {
                 {[
                   ['Wejścia', totals.views, totals.viewsSince, totals.previous?.views],
                   ['Zalogowane konta', totals.users, totals.usersSince, totals.previous?.users],
-                  ['Goście', totals.guests, totals.guestsSince, totals.previous?.guests],
+                  ['Goście ze zgodą', totals.guests, totals.guestsSince, totals.previous?.guests],
                 ].map(([label, count, since, previous]) => (
                   <div key={label} className="rounded-md border p-3">
                     <dt className="text-sm">{label}</dt>

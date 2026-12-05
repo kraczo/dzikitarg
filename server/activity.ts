@@ -8,6 +8,10 @@ const heartbeatBody = z.object({ guestId: z.string().uuid().optional() });
 
 const dateString = z.string().date().refine(value => !value.startsWith('0000'));
 const historyRange = z.object({ from: dateString, to: dateString });
+const clickReport = z.object({
+  account:z.string().min(1).max(160), stream:z.string().uuid(), day:dateString,
+  clicks:z.number().int().min(1).max(2147483647),
+});
 const warsawDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' });
 
 async function requireActivityAdmin(request: FastifyRequest, reply: FastifyReply) {
@@ -144,10 +148,60 @@ export function registerActivityRoutes(app: FastifyInstance) {
     await prisma.$executeRaw`
       INSERT INTO daily_user_activity (day, user_id, last_seen_at)
       VALUES ((now() AT TIME ZONE 'Europe/Warsaw')::date, ${user.id}, now())
-      ON CONFLICT (day, user_id) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at
+      ON CONFLICT (day, user_id) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at,
+        login_count = coalesce(daily_user_activity.login_count, 0)
       WHERE daily_user_activity.last_seen_at < EXCLUDED.last_seen_at - interval '20 seconds'
     `;
     return reply.code(204).send();
+  });
+
+  app.post('/api/activity/clicks', { onRequest: app.csrfProtection }, async (request, reply) => {
+    const user = await currentUser(request);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const parsed = clickReport.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'invalid_click_report' });
+    const { account, day, stream, clicks } = parsed.data;
+    if (account !== user.id) return reply.code(409).send({ error: 'account_changed' });
+    const today = warsawDate.format(new Date());
+    const yesterday = new Date(Date.parse(today + 'T00:00:00Z') - 86400000).toISOString().slice(0,10);
+    if (day > today || day < yesterday) {
+      return reply.code(400).send({ error: 'invalid_click_day' });
+    }
+    await prisma.$transaction(async tx => {
+      // A report flushed just after midnight belongs to the preceding day.
+      await tx.$executeRaw`INSERT INTO daily_user_activity (day, user_id, last_seen_at, login_count)
+        VALUES (${day}::date, ${user.id}, least(now(), ((${day}::date + 1)::timestamp AT TIME ZONE 'Europe/Warsaw') - interval '1 millisecond'), 0)
+        ON CONFLICT (day, user_id) DO UPDATE SET login_count = 0
+        WHERE daily_user_activity.login_count IS NULL`;
+      await tx.$executeRaw`INSERT INTO account_click_streams (day, user_id, stream_id, clicks)
+        VALUES (${day}::date, ${user.id}, ${stream}::uuid, ${clicks})
+        ON CONFLICT (day, user_id, stream_id) DO UPDATE SET clicks = EXCLUDED.clicks
+        WHERE account_click_streams.clicks < EXCLUDED.clicks`;
+    });
+    return reply.code(204).send();
+  });
+
+  app.get('/api/admin/activity/accounts', {preHandler:requireActivityAdmin}, async (request, reply) => {
+    const range = historyRange.safeParse(request.query);
+    if (!range.success || range.data.from > range.data.to || range.data.to > warsawDate.format(new Date())) {
+      return reply.code(400).send({error:'invalid_date_range'});
+    }
+    const {from, to} = range.data;
+    const accounts = await prisma.$queryRaw`
+      WITH active AS (
+        SELECT user_id, max(last_seen_at) AS seen, max(last_login_at) AS login, sum(login_count)::float8 AS logins
+        FROM daily_user_activity WHERE day BETWEEN ${from}::date AND ${to}::date GROUP BY user_id
+      ), clicks AS (
+        SELECT user_id, sum(clicks)::float8 AS count FROM account_click_streams
+        WHERE day BETWEEN ${from}::date AND ${to}::date GROUP BY user_id
+      )
+      SELECT u.id, u.full_name AS name, u.email, a.seen AS "lastSeen", a.login AS "lastLogin", a.logins,
+             CASE WHEN a.logins IS NOT NULL THEN coalesce(c.count,0) END AS clicks
+      FROM active a JOIN users u ON u.id = a.user_id LEFT JOIN clicks c ON c.user_id = a.user_id
+      ORDER BY a.seen DESC, u.id`;
+    const [coverage] = await prisma.$queryRaw<{since:string|null}[]>`
+      SELECT to_char(min(day),'YYYY-MM-DD') AS since FROM daily_user_activity WHERE login_count IS NOT NULL`;
+    return { accounts, since:coverage.since };
   });
 
   app.get('/api/admin/activity/history', { preHandler: requireActivityAdmin }, async (request, reply) => {

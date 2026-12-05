@@ -179,9 +179,24 @@ model DailyUserActivity {
   lastSeenAt DateTime @db.Timestamptz(3) @map("last_seen_at")
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  loginCount  Int? @default(0) @map("login_count")
+  lastLoginAt DateTime? @db.Timestamptz(3) @map("last_login_at")
+  clickStreams AccountClickStream[]
+
   @@id([day, userId])
   @@index([lastSeenAt])
   @@map("daily_user_activity")
+}
+
+model AccountClickStream {
+  day      DateTime @db.Date
+  userId   String   @map("user_id")
+  streamId String   @db.Uuid @map("stream_id")
+  clicks   Int
+  activity DailyUserActivity @relation(fields: [day, userId], references: [day, userId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([day, userId, streamId])
+  @@map("account_click_streams")
 }
 
 model Session {
