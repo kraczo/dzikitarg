@@ -5,6 +5,7 @@ import { maxSizeLength, maxSizeVariants, sizeKey, supportsSizes } from '../../..
 import FulfillmentFields from './FulfillmentFields';
 import { shippingLabel } from '@/lib/workshop';
 import ProductGallery from '../item/ProductGallery';
+import OfferSuggestion from './OfferSuggestion';
 import OfferPhotos from './OfferPhotos';
 import './offerForm.css';
 
@@ -15,6 +16,8 @@ export default function WorkshopOfferForm({data, setData, type, setType, images,
   busy, setBusy, accepted, setAccepted, publish, pending, publishError, editing = false, auctionPrice, account, draftSaved, children}) {
   const [review,setReview] = useState(false);
   const [missingPhoto,setMissingPhoto] = useState(false);
+  const [useAi, setUseAi] = useState(true);
+  const [autoPhoto, setAutoPhoto] = useState(null);
   const heading = useRef(null);
   const submit = useRef(null);
   const category = categories.find(c=>c.id===data.category);
@@ -57,7 +60,12 @@ export default function WorkshopOfferForm({data, setData, type, setType, images,
     {!review && <a className="offer-preview-jump" href="#podglad-oferty">Zobacz podgląd ↓</a>}
     <div className="offer-columns">
       <form hidden={review} onSubmit={check}>
-        <OfferPhotos images={images} setImages={setImages} upload={upload} busy={busy} setBusy={setBusy} requiredError={missingPhoto}/>
+        {!editing && <label className="offer-check"><input type="checkbox" checked={useAi}
+          onChange={event => { setUseAi(event.target.checked); setAutoPhoto(null); }}/>
+          <span>Podpowiedzi ze zdjęcia. OpenAI przeanalizuje zdjęcie główne i zaproponuje tytuł, opis oraz kategorię.</span></label>}
+        <OfferPhotos onNewCover={!editing && useAi ? setAutoPhoto : undefined} images={images} setImages={setImages} upload={upload} busy={busy} setBusy={setBusy} requiredError={missingPhoto}/>
+        {!editing && useAi && images[0] && <OfferSuggestion key={images[0]}
+          photo={images[0]} autoPhoto={autoPhoto} categories={categories} data={data} setData={setData}/>}
         <section><h2>O przedmiocie</h2>
           <label className="offer-field">Nazwa pracy<input required value={data.title} onChange={e=>change('title',e.target.value)} placeholder="np. Lampa z drewna „Żar”"/></label>
           <label className="offer-field"><span id="offer-description-label">Opis</span><textarea aria-labelledby="offer-description-label" rows="4" value={data.description} onChange={e=>change('description',e.target.value)} placeholder="Opisz materiały, wymiary i sposób wykonania."/></label>

@@ -6,15 +6,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { User, MapPin, Phone, Loader2 } from 'lucide-react';
 
-const PROVINCES = [
-  'dolnośląskie', 'kujawsko-pomorskie', 'lubelskie', 'lubuskie',
-  'łódzkie', 'małopolskie', 'mazowieckie', 'opolskie',
-  'podkarpackie', 'podlaskie', 'pomorskie', 'śląskie',
-  'świętokrzyskie', 'warmińsko-mazurskie', 'wielkopolskie', 'zachodniopomorskie'
-];
+import { StreetAddressFields } from './DeliveryAddressFields';
+import AddressSuggestionInput from './AddressSuggestionInput';
+import { provinces } from '@/lib/addressSuggestions';
 
 export default function OnboardingModal({ onComplete }) {
   const [saving, setSaving] = useState(false);
+  const [localityId, setLocalityId] = useState('');
   const [errors, setErrors] = useState({});
   const queryClient = useQueryClient();
 
@@ -22,6 +20,8 @@ export default function OnboardingModal({ onComplete }) {
     full_name: '',
     city: '',
     province: '',
+    address: '',
+    postal_code: '',
     phone: '',
     terms: false,
     rodo: false,
@@ -46,6 +46,8 @@ export default function OnboardingModal({ onComplete }) {
       full_name: form.full_name.trim(),
       city: form.city.trim(),
       province: form.province,
+      ...(form.address.trim() && {address:form.address.trim()}),
+      ...(form.postal_code.trim() && {postal_code:form.postal_code.trim()}),
       phone: form.phone.trim(),
       terms_accepted: true,
       onboarding_done: true,
@@ -85,12 +87,17 @@ export default function OnboardingModal({ onComplete }) {
           </div>
 
           <div>
-            <label className="text-xs text-[#c4a77d] font-semibold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+            <label htmlFor="onboard-city" className="text-xs text-[#c4a77d] font-semibold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5" /> Miejscowość *
             </label>
-            <input
+            <AddressSuggestionInput id="onboard-city" autoComplete="address-level2" maxLength={120}
+              onPick={({city, province, id}) => {
+                setLocalityId(id);
+                setForm(f => ({...f, city, province}));
+                setErrors(e => ({...e, city:undefined, province:undefined}));
+              }}
               value={form.city}
-              onChange={e => set('city', e.target.value)}
+              onChange={e => { setLocalityId(''); set('city', e.target.value); set('province', ''); }}
               placeholder="np. Warszawa"
               className={`w-full h-12 px-4 bg-[#2d2a26] rounded-xl text-[#f5f0e8] placeholder:text-[#6b6560] text-sm border focus:outline-none focus:border-[#c4a77d] transition-colors ${errors.city ? 'border-[#c23a3a]' : 'border-[#3d3a35]'}`}
             />
@@ -98,16 +105,16 @@ export default function OnboardingModal({ onComplete }) {
           </div>
 
           <div>
-            <label className="text-xs text-[#c4a77d] font-semibold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+            <label htmlFor="onboard-province" className="text-xs text-[#c4a77d] font-semibold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5" /> Województwo *
             </label>
-            <select
+            <select id="onboard-province" autoComplete="address-level1"
               value={form.province}
-              onChange={e => set('province', e.target.value)}
+              onChange={e => { setLocalityId(''); set('province', e.target.value); }}
               className={`w-full h-12 px-4 bg-[#2d2a26] rounded-xl text-sm border focus:outline-none focus:border-[#c4a77d] transition-colors appearance-none ${form.province ? 'text-[#f5f0e8]' : 'text-[#6b6560]'} ${errors.province ? 'border-[#c23a3a]' : 'border-[#3d3a35]'}`}
             >
               <option value="">Wybierz województwo</option>
-              {PROVINCES.map(p => (
+              {provinces.map(p => (
                 <option key={p} value={p} className="bg-[#2d2a26] text-[#f5f0e8]">{p}</option>
               ))}
             </select>
@@ -119,7 +126,7 @@ export default function OnboardingModal({ onComplete }) {
               <Phone className="w-3.5 h-3.5" /> Numer telefonu *
             </label>
             <input
-              type="tel"
+              type="tel" autoComplete="tel"
               value={form.phone}
               onChange={e => set('phone', e.target.value)}
               placeholder="+48 123 456 789"
@@ -127,6 +134,14 @@ export default function OnboardingModal({ onComplete }) {
             />
             {errors.phone && <p className="text-[#c23a3a] text-xs mt-1">{errors.phone}</p>}
           </div>
+
+          <details className="text-[#f5f0e8]">
+            <summary className="cursor-pointer text-sm font-semibold">Adres dostawy (opcjonalnie)</summary>
+            <div className="mt-3 space-y-3">
+              <StreetAddressFields data={form} localityId={localityId}
+                change={fields => setForm(f => ({...f, ...fields}))}/>
+            </div>
+          </details>
 
           <div className="space-y-3 pt-1">
             <label className="flex items-start gap-3 cursor-pointer">

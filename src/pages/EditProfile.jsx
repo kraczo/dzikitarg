@@ -1,3 +1,4 @@
+import DeliveryAddressFields from '@/components/DeliveryAddressFields';
 import ParcelSizeField from '@/components/create/ParcelSizeField';
 import { formatGrosz, effectiveSize, tariffs } from '../../server/shipping';
 import React, { useState, useEffect, useRef } from 'react';
@@ -31,6 +32,7 @@ export default function EditProfile() {
     shipping_name: '',
     address: '',
     city: '',
+    province: '',
     postal_code: '',
     bio: '',
     blik_number: '',
@@ -50,6 +52,7 @@ export default function EditProfile() {
         shipping_name: user.shipping_name || user.full_name || '',
         address: user.address || '',
         city: user.city || '',
+        province: user.province || '',
         postal_code: user.postal_code || '',
         bio: user.bio || '',
         blik_number: user.blik_number || '',
@@ -169,7 +172,7 @@ export default function EditProfile() {
           <div>
             <Label className="text-[#8b8580]">Telefon</Label>
             <Input
-              type="tel"
+              type="tel" autoComplete="tel"
               value={formData.phone}
               onChange={(e) => setFormData(f => ({ ...f, phone: e.target.value }))}
               placeholder="+48 123 456 789"
@@ -203,36 +206,7 @@ export default function EditProfile() {
             />
           </div>
 
-          <div>
-            <Label className="text-[#8b8580]">Ulica i numer</Label>
-            <Input
-              value={formData.address}
-              onChange={(e) => setFormData(f => ({ ...f, address: e.target.value }))}
-              placeholder="ul. Przykładowa 123/4"
-              className="mt-1 bg-[#2d2a26] border-none text-[#f5f0e8]"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label className="text-[#8b8580]">Miasto</Label>
-              <Input
-                value={formData.city}
-                onChange={(e) => setFormData(f => ({ ...f, city: e.target.value }))}
-                placeholder="Warszawa"
-                className="mt-1 bg-[#2d2a26] border-none text-[#f5f0e8]"
-              />
-            </div>
-            <div>
-              <Label className="text-[#8b8580]">Kod pocztowy</Label>
-              <Input
-                value={formData.postal_code}
-                onChange={(e) => setFormData(f => ({ ...f, postal_code: e.target.value }))}
-                placeholder="00-000"
-                className="mt-1 bg-[#2d2a26] border-none text-[#f5f0e8]"
-              />
-            </div>
-          </div>
+          <DeliveryAddressFields data={formData} update={setFormData}/>
         </div>
 
         <section className="space-y-2">
@@ -249,7 +223,7 @@ export default function EditProfile() {
           <div>
             <Label htmlFor="blik-number" className="text-[#8b8580]">Numer telefonu do BLIK</Label>
             <Input
-              id="blik-number" type="tel"
+              id="blik-number" type="tel" autoComplete="tel"
               value={formData.blik_number}
               onChange={(e) => setFormData(f => ({ ...f, blik_number: e.target.value }))}
               placeholder="+48 123 456 789"

@@ -6,7 +6,13 @@ import { changePending } from '@/lib/requestActivity';
 let csrfToken;
 
 class ApiError extends Error {
-  constructor(message, status, data) { super(message); this.name = 'ApiError'; this.status = status; this.data = data; }
+  constructor(message, status, data, retryAfter = null) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.data = data;
+    this.retryAfter = retryAfter;
+  }
 }
 async function getCsrf() {
   if (csrfToken) return csrfToken;
@@ -26,7 +32,7 @@ async function api(url, options = {}, showProgress = true) {
     if (options.body && !(options.body instanceof FormData)) headers.set('content-type', 'application/json');
     const response = await fetch(url, { ...options, method, headers, credentials: 'include' });
     const data = response.status === 204 ? null : await response.json().catch(() => null);
-    if (!response.ok) throw new ApiError(data?.error || `HTTP ${response.status}`, response.status, data);
+    if (!response.ok) throw new ApiError(data?.error || `HTTP ${response.status}`, response.status, data, response.headers.get('Retry-After'));
     return data;
   } catch (error) {
     const unexpected = !(error instanceof ApiError) || error.status >= 500 || error.message === 'internal_error';
@@ -56,6 +62,10 @@ const entities = Object.fromEntries(entityNames.map(name => [name, entityClient(
 async function uploadFile({ file, private: isPrivate = false }) { const form = new FormData(); form.append('file', file); return api(`/api/uploads${isPrivate ? '?private=1' : ''}`, { method: 'POST', body: form }); }
 
 export const base44 = {
+  offerSuggestions: {
+    availability: () => api('/api/offer-suggestions', {}, false),
+    create: imageId => api('/api/offer-suggestions', { method: 'POST', body: JSON.stringify({imageId}) }, false),
+  },
   entities,
   catalog: { categoryItems: id => api('/api/catalog/categories/' + encodeURIComponent(id) + '/items') },
   orders: { guest: data => api('/api/orders/guest', { method: 'POST', body: JSON.stringify(data) }) },

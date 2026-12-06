@@ -38,6 +38,7 @@ const emptyFields = {
   negotiable: false,
   city: '',
   province: '',
+  isTown: null,
   auctionDuration: '24',
   startingPrice: '',
   bidIncrement: '10',
@@ -168,8 +169,8 @@ function CreateForm({ source, session, account }) {
         quantity: type === 'listing' ? Math.max(1, parseInt(formData.quantity) || 1) : 1,
         city: formData.city || undefined,
         province: formData.province || undefined,
-        lat: formData.city ? CITY_COORDS[formData.city]?.lat : undefined,
-        lng: formData.city ? CITY_COORDS[formData.city]?.lng : undefined,
+        lat: formData.isTown !== false && formData.city ? CITY_COORDS[formData.city]?.lat : undefined,
+        lng: formData.isTown !== false && formData.city ? CITY_COORDS[formData.city]?.lng : undefined,
         ai_used: aiUsed,
       });
 
@@ -256,8 +257,8 @@ function CreateForm({ source, session, account }) {
 
         {/* Location */}
         <div>
-          <Label className="text-[#8b8580] mb-2 block">Lokalizacja</Label>
-          <CitySearch value={formData.city} onChange={(city) => setFormData(f => ({ ...f, city }))} />
+          <Label htmlFor="listing-city" className="text-[#8b8580] mb-2 block">Lokalizacja</Label>
+          <CitySearch value={formData.city} onChange={(city, province, isTown) => setFormData(f => ({ ...f, city, province, isTown }))} />
         </div>
 
         {/* Shipping Methods */}

@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, ImagePlus, Trash2 } from 'lucide-react';
 
 const plural = new Intl.PluralRules('pl');
 
-export default function OfferPhotos({images, setImages, upload, busy, setBusy, requiredError}) {
+export default function OfferPhotos({images, setImages, upload, busy, setBusy, requiredError, onNewCover}) {
   const running = useRef(false);
   const dragged = useRef(null);
   const [selected,setSelected] = useState(0);
@@ -17,12 +17,17 @@ export default function OfferPhotos({images, setImages, upload, busy, setBusy, r
     setBusy(true);
     setError('');
     const failed = [];
+    let needsCover = images.length === 0;
     try {
       for (const [i,file] of files.entries()) {
         setProgress(`Dodawanie zdjęcia ${i + 1} z ${files.length}…`);
         try {
           const url = await upload(file);
           setImages(previous => [...previous, url]);
+          if (needsCover) {
+            needsCover = false;
+            onNewCover?.(url);
+          }
         } catch {
           failed.push(file.name);
         }

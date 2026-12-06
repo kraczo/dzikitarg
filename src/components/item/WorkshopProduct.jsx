@@ -67,7 +67,7 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
     enabled:fromStudio && !!item.created_by,
   });
   const maker = studioName(seller, portfolio);
-  const studioLink = seller?.has_public_studio ? studioPath(seller) + (fromStudio ?
+  const studioLink = seller?.id ? studioPath(seller) + (fromStudio ?
     studioOfferSearch(search,studioOfferFilters(search)) + '#' + studioOfferAnchor(item.id) : '') : null;
   const MakerIdentity = studioLink ? Link : 'div';
   const facts = [['Kategoria', category?.name || categoryNames[item.category]], ['Podkategoria', section], ['Stan', condition], ['Okres', era], ['Nr ogłoszenia', item.id.slice(-8).toUpperCase()]];

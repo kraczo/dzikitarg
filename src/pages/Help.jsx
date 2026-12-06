@@ -4,6 +4,11 @@ import React, { useState } from 'react';
 import { Mail, HelpCircle, MessageCircle, ChevronDown } from 'lucide-react';
 import { useSeoMeta } from '@/lib/useSeoMeta';
 
+const contacts = [
+  { label: 'Pomoc z kontem, zakupem lub sprzedażą', email: 'pomoc@dzikitarg.pl' },
+  { label: 'Pytania ogólne', email: 'info@dzikitarg.pl' },
+];
+
 const faqs = [
   { q: 'Co znajdę na dzikitarg.pl?', a: 'dzikitarg.pl to marketplace poświęcony **polskiemu rękodziełu, sztuce i autorskiej twórczości**. Łączymy niezależnych twórców z osobami, które szukają wyjątkowych, niepowtarzalnych przedmiotów.' },
   { q: 'Co można sprzedawać na dzikitarg.pl?', a: 'Przede wszystkim własne rękodzieło, dzieła sztuki i autorskie produkty. Mogą to być między innymi ceramika, obrazy, grafiki, fotografie, druk, rzeźby, meble, lampy, biżuteria czy inne przedmioty stworzone przez twórcę.' },
@@ -55,7 +60,7 @@ export default function Help() {
     canonicalPath: '/Help',
   });
 
-  if (prototypeSite) return <SupportQuestions questions={faqs}/>;
+  if (prototypeSite) return <SupportQuestions questions={faqs} contacts={contacts}/>;
 
   return (
     <div className="min-h-screen px-4 py-8">
@@ -96,18 +101,18 @@ export default function Help() {
           <p className="text-[#8b8580] leading-relaxed font-semibold">
             Zapraszamy
           </p>
-          <a
-            href="mailto:bierzto@gmail.com"
-            className="flex items-center gap-3 p-4 bg-[#1a1a1a] rounded-xl hover:bg-[#3d3a35] transition-colors group"
-          >
-            <div className="w-10 h-10 rounded-full bg-[#c4a77d]/10 flex items-center justify-center">
-              <Mail className="w-5 h-5 text-[#c4a77d]" />
-            </div>
-            <div>
-              <p className="text-xs text-[#8b8580]">E-mail</p>
-              <p className="text-[#c4a77d] font-semibold group-hover:underline">bierzto@gmail.com</p>
-            </div>
-          </a>
+          {contacts.map(({ label, email }) => (
+            <a key={email} href={`mailto:${email}`}
+              className="flex items-center gap-3 p-4 bg-[#1a1a1a] rounded-xl hover:bg-[#3d3a35] transition-colors group">
+              <div className="w-10 h-10 rounded-full bg-[#c4a77d]/10 flex items-center justify-center">
+                <Mail className="w-5 h-5 text-[#c4a77d]" />
+              </div>
+              <div>
+                <p className="text-xs text-[#8b8580]">{label}</p>
+                <p className="text-[#c4a77d] font-semibold group-hover:underline">{email}</p>
+              </div>
+            </a>
+          ))}
         </div>
       </div>
     </div>

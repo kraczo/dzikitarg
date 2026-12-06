@@ -77,7 +77,12 @@ async function sendVerificationCode(user: {id:string; email:string}, request: Fa
 }
 
 export async function registerAuthRoutes(app: FastifyInstance) {
-  app.get('/api/auth/me', async (request, reply) => { const user = await currentUser(request); return user ? { user: publicUser(user) } : reply.code(401).send({ error: 'unauthorized' }); });
+  // Give session reads their own counter with the configured per-IP limit.
+  app.get('/api/auth/me', { config: { rateLimit: {} } }, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const user = await currentUser(request);
+    return user ? { user: publicUser(user) } : reply.code(401).send({ error: 'unauthorized' });
+  });
   app.post('/api/auth/register', { onRequest: app.csrfProtection, config: { rateLimit: { max: 5, timeWindow: '1 hour' } } }, async (request, reply) => {
     const parsed = credentials.safeParse(request.body);
     if (!parsed.success) {

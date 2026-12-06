@@ -16,7 +16,7 @@ export function useStudioIdentity(slug, emailFromLink) {
         if (!email) return null;
       }
       const [seller] = await base44.entities.User.filter(id ? {id} : {email}, undefined, 1);
-      return seller?.has_public_studio ? { seller, email:seller.email, path:studioPath(seller) } : null;
+      return seller?.id ? { seller, email:seller.email, path:studioPath(seller) } : null;
     },
   });
 }

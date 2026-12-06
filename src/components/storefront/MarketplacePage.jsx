@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { checkoutSessionQuery } from '@/lib/checkoutSession';
 import { accountPages, AccountLinks } from './AccountNavigation';
 import StorefrontHeader from './StorefrontHeader';
 import { Footer } from './Storefront';
@@ -20,7 +21,10 @@ const titles = {
 
 export default function MarketplacePage({name, children}) {
   const navigate = useNavigate();
-  const {data:user} = useQuery({queryKey:['currentUser'],queryFn:()=>base44.auth.me().catch(()=>null)});
+  const {data:user} = useQuery(name === 'Checkout' ? checkoutSessionQuery : {
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me().catch(() => null),
+  });
   const reading = name in readingTitles;
   const admin = user?.role === 'admin';
   const account = !!user && (name in accountPages || (admin && name === 'AdminPanel'));

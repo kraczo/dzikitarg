@@ -1,7 +1,9 @@
+import DeliveryAddressFields from '@/components/DeliveryAddressFields';
 import { formatGrosz, tariffs, effectiveSize } from '../../server/shipping';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { checkoutSessionQuery } from '@/lib/checkoutSession';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useNoIndex } from '@/lib/useSeoMeta';
 import { productPath } from '@/lib/productPath';
@@ -91,10 +93,9 @@ function OrderForm({ itemId, requestedSize }) {
   const paymentMethod = selectedMethod?.id ?? 'arrange';
   const paymentLabel = selectedMethod?.label ?? 'Sprzedawca prześle dane do wpłaty';
 
-  const { data: user, isLoading: userLoading } = useQuery({
-    queryKey: ['currentUser'],
-    queryFn: () => base44.auth.me().catch(() => null)
-  });
+  const session = useQuery(checkoutSessionQuery);
+  const user = session.data;
+  const isGuest = user === null;
 
   useEffect(() => {
     if (!user) return;
@@ -123,7 +124,7 @@ function OrderForm({ itemId, requestedSize }) {
         paczkomat_id: formData.paczkomatId.trim(),
         pickup_point_address: formData.pickupPointAddress.trim(),
       } : {};
-      if (!user) return base44.orders.guest({
+      if (isGuest) return base44.orders.guest({
         ...quote, item_id: itemId, buyer_name: guest.name.trim(), buyer_email: guest.email.trim(),
         buyer_phone: formData.phone.trim(), quantity, payment_method: paymentMethod,
         shipping_method: shippingMethod, shipping_address: shippingMethod === 'courier' ? formData.address.trim() : '',
@@ -150,14 +151,25 @@ function OrderForm({ itemId, requestedSize }) {
     },
     onSuccess: result => {
       setReceipt(result);
-      if (!user) setGuestEmailSent(result.email_sent);
+      window.dispatchEvent(new CustomEvent('dzikitarg:purchase', { detail: {
+        transaction_id: result.id, item_id: result.item_id, quantity: result.quantity,
+        value: result.amount, shipping: result.shipping_cost,
+      } }));
+      if (isGuest) setGuestEmailSent(result.email_sent);
       queryClient.invalidateQueries({ queryKey: ['item', itemId] });
       queryClient.invalidateQueries({ queryKey: ['items'] });
       setReceiptItem(item);
     }
   });
 
-  if (userLoading || (itemId && loadingItem && !receiptItem)) {
+  if (!receiptItem && session.failureReason?.status === 429) {
+    return <section className="checkout-notice" role="status">
+      <h1>Sprawdzamy Twoją sesję</h1>
+      <p>Serwer otrzymał zbyt wiele zapytań. Za chwilę automatycznie ponowimy sprawdzenie.</p>
+    </section>;
+  }
+
+  if (!receiptItem && (session.isPending || session.isFetching || (itemId && loadingItem))) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="w-8 h-8 border-2 border-[#c4a77d] border-t-transparent rounded-full animate-spin" />
@@ -171,6 +183,15 @@ function OrderForm({ itemId, requestedSize }) {
       event.preventDefault();
       navigate(-1);
     }
+  }
+
+  if (!receiptItem && session.isError) {
+    return <section className="checkout-notice" role="status">
+      <h1>Nie udało się potwierdzić sesji.</h1>
+      <p>Sprawdź połączenie i spróbuj ponownie.</p>
+      <Button onClick={() => session.refetch()}>Sprawdź ponownie</Button>
+      <Link to={returnHref} onClick={handleReturn}>Wróć do {item || canReturnToProduct ? 'oferty' : 'strony głównej'}</Link>
+    </section>;
   }
 
   if (!item || (!receiptItem && (item.status !== 'available' || item.quantity === 0 || item.type === 'auction'))) {
@@ -218,7 +239,7 @@ function OrderForm({ itemId, requestedSize }) {
         <h1 id="order-confirmed" tabIndex={-1} className="text-2xl font-bold text-[#f5f0e8] mb-2">Zamówienie złożone!</h1>
         <p className="text-xs text-[#8b8580] mb-2">Numer zamówienia: {receipt.id.slice(-8).toUpperCase()}</p>
         <p className="text-[#8b8580] mb-1 text-sm">Przedmiot został zamówiony.</p>
-        {!user && <p className="text-[#8b8580] mb-3 text-sm">{guestEmailSent ? `Potwierdzenie wysłaliśmy na ${guest.email}.` : 'Zapisz numer zamówienia. Jeśli potwierdzenie nie dotrze e-mailem, skontaktuj się z obsługą.'}</p>}
+        {isGuest && <p className="text-[#8b8580] mb-3 text-sm">{guestEmailSent ? `Potwierdzenie wysłaliśmy na ${guest.email}.` : 'Zapisz numer zamówienia. Jeśli potwierdzenie nie dotrze e-mailem, skontaktuj się z obsługą.'}</p>}
 
         {summary}
 
@@ -293,7 +314,7 @@ function OrderForm({ itemId, requestedSize }) {
             onChange={e => setQuantity(Number(e.target.value))}
             className="mt-1 bg-[#2d2a26] border-none text-[#f5f0e8]" />
         </div>}
-        {!user && <div className="space-y-3 rounded-xl border border-[#c4a77d]/30 bg-[#2d2a26] p-4">
+        {isGuest && <div className="space-y-3 rounded-xl border border-[#c4a77d]/30 bg-[#2d2a26] p-4">
           <h2 className="font-semibold text-[#f5f0e8]">Kupujesz bez zakładania konta</h2>
           <p className="text-xs text-[#8b8580]">Potwierdzenie i dalsze informacje o zamówieniu otrzymasz e-mailem.</p>
           <div><Label htmlFor="guest-name" className="text-[#8b8580]">Imię i nazwisko *</Label><Input id="guest-name" required minLength={2} maxLength={160} pattern={String.raw`.*\S.*\S.*`} value={guest.name} onChange={e=>setGuest(g=>({...g,name:e.target.value}))} autoComplete="name" className="mt-1 bg-[#1a1a1a] text-[#f5f0e8]" /></div>
@@ -364,39 +385,7 @@ function OrderForm({ itemId, requestedSize }) {
           </div>
         )}
 
-        {shippingMethod === 'courier' && (
-          <>
-            <div>
-              <Label htmlFor="address" className="text-[#8b8580] text-sm">Ulica i numer *</Label>
-              <Input id="address" required pattern={String.raw`.*\S.*`} autoComplete="street-address" maxLength={300}
-                value={formData.address}
-                onChange={(e) => setFormData(f => ({ ...f, address: e.target.value }))}
-                placeholder="ul. Przykładowa 123/4"
-                className="mt-1 bg-[#2d2a26] border-none text-[#f5f0e8]"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="city" className="text-[#8b8580] text-sm">Miasto *</Label>
-                <Input id="city" required pattern={String.raw`.*\S.*`} autoComplete="address-level2" maxLength={120}
-                  value={formData.city}
-                  onChange={(e) => setFormData(f => ({ ...f, city: e.target.value }))}
-                  placeholder="Warszawa"
-                  className="mt-1 bg-[#2d2a26] border-none text-[#f5f0e8]"
-                />
-              </div>
-              <div>
-                <Label htmlFor="postal" className="text-[#8b8580] text-sm">Kod pocztowy *</Label>
-                <Input id="postal" required pattern={String.raw`.*\S.*`} autoComplete="postal-code" maxLength={30}
-                  value={formData.postal}
-                  onChange={(e) => setFormData(f => ({ ...f, postal: e.target.value }))}
-                  placeholder="00-000"
-                  className="mt-1 bg-[#2d2a26] border-none text-[#f5f0e8]"
-                />
-              </div>
-            </div>
-          </>
-        )}
+        {shippingMethod === 'courier' && <DeliveryAddressFields checkout data={formData} update={setFormData}/>}
 
         {/* Payment method */}
         <h2 className="text-base font-semibold text-[#f5f0e8] flex items-center gap-2 pt-2">

@@ -1,3 +1,4 @@
+import { registerOfferSuggestions } from './offerSuggestions.js';
 import { serviceName } from './siteBrand.js';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
@@ -5,6 +6,7 @@ import { prisma } from './db.js';
 import { currentUser, sendMail } from './auth.js';
 
 export async function registerFunctionRoutes(app: FastifyInstance) {
+  registerOfferSuggestions(app);
   app.get('/api/inpost/geowidget', async () => ({ publicToken: process.env.INPOST_GEOWIDGET_PUBLIC_TOKEN?.trim() || null }));
   app.post('/api/functions/getInpostPoints', { onRequest: app.csrfProtection, config: { rateLimit: { max: 30, timeWindow: '10 minutes' } } }, async (request, reply) => {
     const { lat, lng } = z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) }).parse(request.body);

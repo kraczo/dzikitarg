@@ -54,11 +54,16 @@ export function SupportGuide({sections}) {
   </main>;
 }
 
-export function SupportQuestions({questions}) {
+export function SupportQuestions({questions, contacts}) {
   return <main className="support-guide">
-    <aside className="guide-index"><h2>Kontakt</h2><p>Masz pytanie dotyczące zakupu, sprzedaży lub dostępności przedmiotów?</p><p>Szukasz wyjątkowych rzeczy z drugiej ręki, staroci, dekoracji, mebli lub unikalnych znalezisk? Zapraszamy.</p><a href="mailto:bierzto@gmail.com">bierzto@gmail.com</a></aside>
+    <aside id="kontakt" className="guide-index">
+      <h2>Kontakt</h2>
+      {contacts.map(({label, email}) => (
+        <p key={email}>{label}<br/><a href={`mailto:${email}`}>{email}</a></p>
+      ))}
+    </aside>
     <article><h2>Najczęstsze pytania</h2>{questions.map(({q,a})=><details className="guide-question" key={q}>
       <summary>{q}</summary><Paragraphs text={a}/>
-    </details>)}<p>Jeżeli nie znalazłeś tutaj odpowiedzi, <a href="mailto:bierzto@gmail.com">skontaktuj się z nami</a>. Chętnie pomożemy.</p></article>
+    </details>)}<p>Jeżeli nie znalazłeś tutaj odpowiedzi, <a href="#kontakt">skontaktuj się z nami</a>. Chętnie pomożemy.</p></article>
   </main>;
 }

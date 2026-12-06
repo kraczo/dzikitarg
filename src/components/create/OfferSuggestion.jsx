@@ -1,0 +1,74 @@
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { base44 } from '@/api/base44Client';
+
+// Only a newly uploaded cover starts automatically. Reopened drafts and
+// reordered photos require an explicit request.
+function mediaId(photo) {
+  try {
+    const url = new URL(photo, window.location.origin);
+    return url.origin === window.location.origin && url.pathname.match(/^\/api\/media\/(c[a-z0-9]+)\/?$/)?.[1];
+  } catch {
+    return null;
+  }
+}
+
+export default function OfferSuggestion({ photo, autoPhoto, categories, data, setData }) {
+  const [requested, setRequested] = React.useState(false);
+  const [dismissed, setDismissed] = React.useState(false);
+  const id = mediaId(photo);
+  const query = useQuery({
+    queryKey: ['offerSuggestion', id],
+    queryFn: () => base44.offerSuggestions.create(id),
+    enabled: Boolean(id) && !dismissed && (requested || autoPhoto === photo),
+    staleTime: Infinity, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
+  });
+  if (dismissed) return null;
+  const suggestion = query.data;
+  const group = categories.find(c => c.id === suggestion?.categoryId || c.subcategories.some(s => s.id === suggestion?.categoryId));
+  const sub = group?.subcategories.find(s => s.id === suggestion?.categoryId);
+  function additions(current) {
+    const changes = {};
+    if (!current.title.trim() && suggestion.title) changes.title = suggestion.title;
+    if (!current.description.trim() && suggestion.description) changes.description = suggestion.description;
+    if (group && (!current.category || current.category === group.id) && !current.subcategory) {
+      if (!current.category) changes.category = group.id;
+      if (sub) changes.subcategory = sub.id;
+    }
+    return changes;
+  }
+
+  const panel = content => <section className="offer-ai-preview" aria-label="Podpowiedź ze zdjęcia">
+    <h2>Podpowiedź ze zdjęcia</h2>
+    {content}
+  </section>;
+  if (!id) return panel(<p className="offer-note">Dodaj jako główne zdjęcie plik z tego urządzenia, aby przygotować podpowiedź.</p>);
+  if (query.isPaused) return panel(<p role="status">Oczekiwanie na połączenie z internetem…</p>);
+  if (query.isFetching) return panel(<p role="status">Przygotowuję propozycję ze zdjęcia… Możesz już pisać.</p>);
+  if (query.isError) {
+    const reason = query.error.data?.error;
+    const message = {
+      daily_limit: 'Wykorzystano dzisiejszy limit podpowiedzi.',
+      too_many_requests: 'Wysłano wiele próśb o podpowiedź. Spróbuj ponownie później.',
+      unsupported_photo: 'Wybierz własne zdjęcie główne w formacie JPG, PNG lub WebP.',
+      unauthorized: 'Zaloguj się ponownie, aby przygotować podpowiedź.',
+    }[reason] || 'Podpowiedź jest chwilowo niedostępna. Możesz samodzielnie uzupełnić ofertę.';
+    return panel(<><p role="status">{message}</p>{reason !== 'daily_limit' && <button className="offer-primary" type="button" onClick={()=>query.refetch()}>Spróbuj ponownie</button>}</>);
+  }
+  if (!suggestion) return panel(<button className="offer-primary" type="button" onClick={()=>setRequested(true)}>Wygeneruj podpowiedź ze zdjęcia</button>);
+  if (!suggestion.title && !suggestion.description && !group) return panel(<p>Nie udało się rozpoznać przedmiotu. Wpisz szczegóły poniżej.</p>);
+  const fields = additions(data);
+  if (!Object.keys(fields).length) return null;
+  return panel(<>
+    {fields.title && <p>{fields.title}</p>}
+    {fields.description && <p>{fields.description}</p>}
+    {(fields.category || fields.subcategory) && <p>Kategoria: {group.label}{sub && ' › ' + sub.label}</p>}
+    <div className="offer-actions">
+      <button className="offer-primary" type="button" onClick={()=>{
+        setData(current => ({...current, ...additions(current)}));
+        setDismissed(true);
+      }}>Uzupełnij puste pola</button>
+      <button type="button" onClick={()=>setDismissed(true)}>Pomiń</button>
+    </div>
+  </>);
+}
