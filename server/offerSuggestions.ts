@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { currentUser } from './auth.js';
 import { getConfig } from './config.js';
 import { prisma } from './db.js';
-import { listingCategories } from './listingCategories.js';
+import { listingCategories, canonicalCategoryId } from './listingCategories.js';
 
 const enabled = () => process.env.AI_FEATURE_ENABLED === 'true' && Boolean(process.env.OPENAI_API_KEY?.trim());
 const resultSchema = z.object({
@@ -39,7 +39,8 @@ async function suggest(root: string, imageId: string): Promise<Suggestion> {
   const cacheDir = path.join(root, 'suggestions-v1');
   const file = path.join(cacheDir, imageId + '.json');
   try {
-    return resultSchema.parse(JSON.parse(await readFile(file, 'utf8')));
+    const cached = resultSchema.parse(JSON.parse(await readFile(file, 'utf8')));
+    return {...cached, categoryId: canonicalCategoryId(cached.categoryId)};
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }

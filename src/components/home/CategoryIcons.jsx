@@ -1,3 +1,4 @@
+import { Utensils, Armchair, Shirt, Notebook, Baby } from 'lucide-react';
 import { listingCategories } from '../../../server/listingCategories';
 import React from 'react';
 import {
@@ -13,7 +14,7 @@ const Mug = (props) => (
 );
 
 const icons = { handmade_ceramics: Mug, handmade_lighting: Lightbulb, handmade_paintings: Image,
-  handmade_jewelry: Gem, handmade_home: Home, handmade_other: Package };
+  handmade_jewelry: Gem, handmade_home: Home, handmade_other: Package, handmade_kitchen: Utensils, handmade_furniture: Armchair, handmade_fashion: Shirt, handmade_paper: Notebook, handmade_children: Baby };
 export const categories = [
   { id: null, label: 'Wszystkie', icon: LayoutGrid, subcategories: [] },
   ...listingCategories.map(category => ({ ...category, icon: icons[category.id] })),

@@ -1,3 +1,4 @@
+import { Utensils, Armchair, Shirt, Notebook, Baby } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { AccountGreeting, AccountLinks } from './AccountNavigation';
 import BrandLogo from '@/components/BrandLogo';
@@ -20,7 +21,7 @@ const themeLabels = {
 };
 
 const icons = { handmade_ceramics: Coffee, handmade_lighting: Lamp, handmade_paintings: Image,
-  handmade_jewelry: Gem, handmade_home: House, handmade_other: Package };
+  handmade_jewelry: Gem, handmade_home: House, handmade_other: Package, handmade_kitchen: Utensils, handmade_furniture: Armchair, handmade_fashion: Shirt, handmade_paper: Notebook, handmade_children: Baby };
 
 export default function StorefrontHeader({ user, query, searchInputRef, onSearch, onPick, directoryLink = '/pracownie/', homeUrl, homeState, onOpenBrowseLink }) {
   const {state} = useLocation();

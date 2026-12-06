@@ -177,3 +177,6 @@
   .workshop .account-caption {flex:1;max-width:none}
   .workshop #header-account-menu {position:static;width:100%;box-shadow:none;margin-top:4px}
 }
+
+/* Keep every subcategory reachable on short mobile screens. */
+.workshop .drop{max-height:calc(100dvh - 180px);overflow-y:auto;overscroll-behavior:contain}

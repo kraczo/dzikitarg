@@ -1,20 +1,56 @@
 export const wallDecor = {
-  id: 'handmade_paintings',
-  label: 'Dekoracje ścienne',
-  subcategories: [
-    { id: 'handmade_paintings_poster', label: 'Plakat' },
-    { id: 'handmade_paintings_painting', label: 'Malarstwo' },
-    { id: 'handmade_paintings_graphics', label: 'Grafiki' },
-    { id: 'handmade_paintings_sculpture', label: 'Rzeźba' },
-    { id: 'handmade_paintings_photo', label: 'Fotografia' },
-    { id: 'handmade_paintings_drawing', label: 'Rysunek' },
-    { id: 'handmade_paintings_print', label: 'Druk' },
-    { id: 'handmade_paintings_other', label: 'Inne' },
-  ],
+  "id": "handmade_paintings",
+  "label": "Sztuka i dekoracje ścienne",
+  "subcategories": [
+    {
+      "id": "handmade_paintings_painting",
+      "label": "Obrazy"
+    },
+    {
+      "id": "handmade_paintings_drawing",
+      "label": "Rysunki i ilustracje"
+    },
+    {
+      "id": "handmade_paintings_graphics",
+      "label": "Grafika warsztatowa"
+    },
+    {
+      "id": "handmade_paintings_poster",
+      "label": "Plakaty"
+    },
+    {
+      "id": "handmade_paintings_print",
+      "label": "Reprodukcje i wydruki artystyczne"
+    },
+    {
+      "id": "handmade_paintings_photo",
+      "label": "Fotografia artystyczna"
+    },
+    {
+      "id": "handmade_paintings_sculpture",
+      "label": "Rzeźby"
+    },
+    {
+      "id": "handmade_paintings_relief",
+      "label": "Płaskorzeźby"
+    },
+    {
+      "id": "handmade_paintings_textile",
+      "label": "Makramy i tkaniny ścienne"
+    },
+    {
+      "id": "handmade_paintings_mosaic",
+      "label": "Mozaiki i witraże"
+    },
+    {
+      "id": "handmade_paintings_other",
+      "label": "Pozostałe"
+    }
+  ]
 };
 
 const byId = new Map(wallDecor.subcategories.map(section => [section.id, section]));
-const aliases: Record<string, string> = { posters: 'poster', photography: 'photo' };
+const aliases: Record<string, string> = { posters: 'poster', photography: 'photo', art: 'painting' };
 
 export function wallDecorCategory(item: { title?: string; subcategory?: string | null }) {
   const sub = item.subcategory || '';
@@ -32,7 +68,10 @@ export function wallDecorCategory(item: { title?: string; subcategory?: string |
 }
 
 export function currentCategoryName(name: string | null) {
-  if (name === 'Plakaty' || name === 'Sztuka') return wallDecor.label;
-  if (name === 'Meble' || name === 'Dekoracje') return 'Do domu';
-  return name;
+  const aliases: Record<string,string> = {
+    Plakaty: wallDecor.label, Sztuka: wallDecor.label, 'Dekoracje ścienne': wallDecor.label,
+    'Do domu': 'Dom i dekoracje', Dekoracje: 'Dom i dekoracje', Meble: 'Meble i tekstylia',
+    Pozostałe: 'Moda, torby i dodatki',
+  };
+  return name ? aliases[name] || name : name;
 }

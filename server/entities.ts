@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { listingPrices, type SizeVariant } from './sizeVariants.js';
-import { listingCategories, matchesListingCategory } from './listingCategories.js';
+import { listingCategories, matchesListingCategory, canonicalCategoryId } from './listingCategories.js';
 import { hasStudioContent } from './studioContent.js';
 import { registerTrackingRetries, trackingLinks } from './shipmentTracking.js';
 import { effectiveSize, tariffs } from './shipping.js';
@@ -301,7 +301,7 @@ export async function registerEntityRoutes(app: FastifyInstance) {
   });
   app.get('/api/catalog/categories/:id/items', async (request, reply) => {
     const { id } = request.params as { id: string };
-    if (!listingCategories.some(category => category.id === id)) {
+    if (!listingCategories.some(category => category.id === canonicalCategoryId(id))) {
       return reply.code(404).send({ error: 'category_not_found' });
     }
     const available = { status: 'AVAILABLE', type: 'LISTING' } as const;
