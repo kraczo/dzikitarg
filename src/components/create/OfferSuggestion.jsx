@@ -2,7 +2,7 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 
-// Only a newly uploaded cover starts automatically. Reopened drafts and
+// Only a completed upload batch starts automatically. Reopened drafts and
 // reordered photos require an explicit request.
 function mediaId(photo) {
   try {
@@ -13,14 +13,15 @@ function mediaId(photo) {
   }
 }
 
-export default function OfferSuggestion({ photo, autoPhoto, categories, data, setData }) {
+export default function OfferSuggestion({ photos, autoPhotos, categories, data, setData }) {
   const [requested, setRequested] = React.useState(false);
   const [dismissed, setDismissed] = React.useState(false);
-  const id = mediaId(photo);
+  const ids = [...new Set(photos.map(mediaId).filter(Boolean))];
+  const automatic = JSON.stringify(autoPhotos) === JSON.stringify(photos);
   const query = useQuery({
-    queryKey: ['offerSuggestion', id],
-    queryFn: () => base44.offerSuggestions.create(id),
-    enabled: Boolean(id) && !dismissed && (requested || autoPhoto === photo),
+    queryKey: ['offerSuggestion', ids],
+    queryFn: () => base44.offerSuggestions.create(ids),
+    enabled: ids.length > 0 && !dismissed && (requested || automatic),
     staleTime: Infinity, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
   });
   if (dismissed) return null;
@@ -42,9 +43,9 @@ export default function OfferSuggestion({ photo, autoPhoto, categories, data, se
     <h2>Podpowiedź ze zdjęcia</h2>
     {content}
   </section>;
-  if (!id) return panel(<p className="offer-note">Dodaj jako główne zdjęcie plik z tego urządzenia, aby przygotować podpowiedź.</p>);
+  if (!ids.length) return panel(<p className="offer-note">Dodaj jako główne zdjęcie plik z tego urządzenia, aby przygotować podpowiedź.</p>);
   if (query.isPaused) return panel(<p role="status">Oczekiwanie na połączenie z internetem…</p>);
-  if (query.isFetching) return panel(<p role="status">Przygotowuję propozycję ze zdjęcia… Możesz już pisać.</p>);
+  if (query.isFetching) return panel(<p role="status">Przygotowuję propozycję z {ids.length} zdjęć… Możesz już pisać.</p>);
   if (query.isError) {
     const reason = query.error.data?.error;
     const message = {

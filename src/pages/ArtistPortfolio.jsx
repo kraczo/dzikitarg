@@ -9,12 +9,13 @@ import PortfolioPayModal from '../components/profile/PortfolioPayModal';
 import PortfolioCard, { themes, palettes } from '../components/seller/PortfolioCard';
 
 const layoutIcons = { studio:Columns2, gallery:Grid2X2, journal:PanelsTopLeft };
-const ART_STYLES = ['Malarstwo', 'Rysunek', 'Fotografia', 'Rzeźba', 'Grafika', 'Ilustracja', 'Street art', 'Ceramika', 'Kolaż', 'Digital art'];
+const ART_STYLES = ['Malarstwo', 'Rysunek', 'Fotografia', 'Rzeźba', 'Grafika', 'Ilustracja', 'Street art', 'Ceramika', 'Kolaż', 'Digital art', 'Metaloplastyka', 'Drewno'];
 
 export default function ArtistPortfolio() {
   const queryClient = useQueryClient();
   const [previewOpen,setPreviewOpen] = useState(false);
-  const [uploadError, setUploadError] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const [uploadProgress, setUploadProgress] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [showPayModal, setShowPayModal] = useState(false);
   const [params, setParams] = useSearchParams();
@@ -80,18 +81,28 @@ export default function ArtistPortfolio() {
   });
 
   const handleImageUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (!files.length || uploading) return;
     setUploading(true);
-    setUploadError(false);
+    setUploadError('');
     e.target.value = '';
+    const failed = [];
     try {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      setForm(f => ({ ...f, images: [...f.images, file_url] }));
-    } catch {
-      setUploadError(true);
+      for (let index = 0; index < files.length; index++) {
+        setUploadProgress({ current: index + 1, total: files.length });
+        try {
+          const { file_url } = await base44.integrations.Core.UploadFile({ file: files[index] });
+          setForm(f => ({ ...f, images: [...f.images, file_url] }));
+        } catch {
+          failed.push(files[index].name);
+        }
+      }
+      if (failed.length) {
+        setUploadError(`Nie udało się dodać ${failed.length} z ${files.length} zdjęć: ${failed.join(', ')}. Pozostałe zostały dodane. Wybierz ponownie tylko nieudane pliki.`);
+      }
     } finally {
       setUploading(false);
+      setUploadProgress(null);
     }
   };
 
@@ -240,6 +251,8 @@ export default function ArtistPortfolio() {
               {ART_STYLES.map(style => (
                 <button
                   key={style}
+                  type="button"
+                  aria-pressed={form.styles.includes(style)}
                   onClick={() => toggleStyle(style)}
                   className={`px-3 py-1 rounded-full text-sm border transition-all ${
                     form.styles.includes(style)
@@ -276,10 +289,12 @@ export default function ArtistPortfolio() {
             </div>
           </div>
 
-          {uploadError && <p role="alert">Nie udało się dodać zdjęcia. Spróbuj ponownie.</p>}
+          {uploadError && <p role="alert">{uploadError}</p>}
+          {uploadProgress && <p role="status">Dodawanie zdjęcia {uploadProgress.current} z {uploadProgress.total}…</p>}
           {/* Images */}
           <div>
             <label className="text-[#c4a77d] text-sm font-semibold mb-2 block">Zdjęcia prac</label>
+            <p className="text-sm text-[#8b8580] mb-2">Możesz zaznaczyć kilka zdjęć naraz.</p>
             <div className="grid grid-cols-3 gap-2">
               {form.images.map((url, idx) => (
                 <div key={idx} className="relative aspect-square">
@@ -304,7 +319,7 @@ export default function ArtistPortfolio() {
                     <span className="text-[10px] text-[#6b6560] mt-1">Dodaj</span>
                   </>
                 )}
-                <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploading} />
+                <input type="file" accept="image/*" multiple aria-label="Dodaj zdjęcia prac" className="hidden" onChange={handleImageUpload} disabled={uploading} />
               </label>
             </div>
           </div>

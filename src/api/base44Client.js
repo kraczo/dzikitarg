@@ -64,7 +64,7 @@ async function uploadFile({ file, private: isPrivate = false }) { const form = n
 export const base44 = {
   offerSuggestions: {
     availability: () => api('/api/offer-suggestions', {}, false),
-    create: imageId => api('/api/offer-suggestions', { method: 'POST', body: JSON.stringify({imageId}) }, false),
+    create: imageIds => api('/api/offer-suggestions', { method: 'POST', body: JSON.stringify({imageIds}) }, false),
   },
   entities,
   catalog: { categoryItems: id => api('/api/catalog/categories/' + encodeURIComponent(id) + '/items') },
