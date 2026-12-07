@@ -292,7 +292,19 @@ function ItemContent({ itemId }) {
   const checkout = '/Checkout?id=' + encodeURIComponent(item.id);
   function openCheckout(variantSize) {
     const target = typeof variantSize === 'string' ? checkout + '&rozmiar=' + encodeURIComponent(variantSize) : checkout;
-    navigate(target, {state:{fromProduct:{id:item.id, index:window.history.state?.idx}}});
+    let opened = false;
+    const proceed = () => {
+      if (opened) return;
+      opened = true;
+      navigate(target, {state:{fromProduct:{id:item.id, index:window.history.state?.idx}}});
+    };
+    const variant = item.size_variants?.find(option => option.size === variantSize);
+    const event = new CustomEvent('dzikitarg:begin_checkout', { cancelable: true, detail: {
+      item_id: item.id, value: Number(variant?.price ?? item.price), proceed,
+    } });
+    // Tracking must never prevent checkout, even if Analytics is blocked.
+    if (window.dispatchEvent(event)) proceed();
+    else window.setTimeout(proceed, 800);
   }
   const login = () => base44.auth.redirectToLogin(canonical);
   return (<>

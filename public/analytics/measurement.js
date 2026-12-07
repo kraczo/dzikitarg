@@ -67,6 +67,23 @@
     gtag('event', 'page_view', {...page, send_to: id});
   }
 
+  window.addEventListener('dzikitarg:begin_checkout', event => {
+    const { item_id, value, proceed } = event.detail || {};
+    const path = publicPath();
+    if (choice !== 'granted' || !path || typeof item_id !== 'string' || !item_id ||
+        !Number.isFinite(value) || value < 0 || typeof proceed !== 'function') return;
+    const page = {page_location: location.origin + path, page_referrer: '', page_title: 'produkt'};
+    event.preventDefault();
+    window['ga-disable-' + id] = false;
+    window.dataLayer ||= [];
+    if (!initialized) initialize(page, false);
+    gtag('event', 'begin_checkout', {
+      ...page, send_to: id, currency: 'PLN', value,
+      items: [{item_id, quantity: 1, price: value}],
+      event_callback: proceed, event_timeout: 600,
+    });
+  });
+
   // The checkout dispatches only after the API returns a confirmed order, for guests and signed-in buyers.
   const recorded = new Set();
   window.addEventListener('dzikitarg:purchase', ({ detail }) => {
