@@ -1,3 +1,4 @@
+import {recordAiUsage} from './aiUsage.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -71,11 +72,15 @@ async function suggest(root: string, imageIds: string[], key: string): Promise<S
         properties: { title: {type:'string'}, description: {type:'string'}, categoryId: {type:'string', enum: ['', ...options.map(c => c.id)]} },
       } } },
     }),
+  }).catch(async error => {
+    await recordAiUsage(null, imageIds.length, 'network_error');
+    throw error;
   });
+  const body = await response.json().catch(() => null) as any;
+  await recordAiUsage(body, imageIds.length, response.ok ? (body?.status ?? 'unknown') : 'http_error');
   if (!response.ok) throw new Error('openai_http_' + response.status);
-  const body = await response.json() as { status: string; output?: {type:string; content?: {type:string; text?:string}[]}[] };
-  const output = body.output?.find(row => row.type === 'message')?.content?.find(c => c.type === 'output_text')?.text;
-  if (body.status !== 'completed' || !output) throw new Error('incomplete_suggestion');
+  const output = body?.output?.find((row:any) => row.type === 'message')?.content?.find((c:any) => c.type === 'output_text')?.text;
+  if (body?.status !== 'completed' || !output) throw new Error('incomplete_suggestion');
   const result = resultSchema.parse(JSON.parse(output));
   if (result.categoryId && !options.some(o => o.id === result.categoryId)) throw new Error('invalid_category');
   await mkdir(cacheDir, { recursive: true, mode: 0o700 });

@@ -1,3 +1,4 @@
+import AiUsageTab from '../components/admin/AiUsageTab';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -28,7 +29,7 @@ export default function AdminPanel() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab');
-  const currentTab = ['users', 'activity', 'items', 'payments', 'images', 'banners', 'codes'].includes(tab) ? tab : 'users';
+  const currentTab = ['users', 'ai', 'activity', 'items', 'payments', 'images', 'banners', 'codes'].includes(tab) ? tab : 'users';
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -256,6 +257,7 @@ export default function AdminPanel() {
               <Activity className="w-4 h-4 mr-1" />
               Aktywność
             </TabsTrigger>
+            <TabsTrigger value="ai" className="flex-1 data-[state=active]:bg-[#c4a77d] data-[state=active]:text-[#1a1a1a]">Zużycie AI</TabsTrigger>
             <TabsTrigger value="items" className="flex-1 data-[state=active]:bg-[#c4a77d] data-[state=active]:text-[#1a1a1a]">
               <Package className="w-4 h-4 mr-1" />
               Ogłoszenia
@@ -283,6 +285,7 @@ export default function AdminPanel() {
             </TabsTrigger>
           </TabsList>
 
+          <TabsContent value="ai"><AiUsageTab /></TabsContent>
           <TabsContent value="activity"><ActivityTab /></TabsContent>
 
           <TabsContent value="users" className="space-y-2">

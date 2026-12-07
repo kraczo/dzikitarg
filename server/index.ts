@@ -1,3 +1,4 @@
+import {registerAiUsage} from './aiUsage.js';
 import { OrderFlowError } from './orderPayments.js';
 import { isPrototype } from './siteBrand.js';
 import Fastify from 'fastify';
@@ -71,6 +72,7 @@ export async function buildServer() {
   await registerEntityRoutes(app);
   registerStudioDirectory(app);
   registerActivityRoutes(app);
+  registerAiUsage(app);
   await app.register(async feature => registerWorkshopRoutes(feature));
   await registerFunctionRoutes(app);
   await registerSeoRoutes(app);

@@ -582,3 +582,26 @@ model InspirationEntry {
   @@id([listId, itemId])
   @@map("inspiration_entries")
 }
+
+model AiUsageTracking {
+  id        Int      @id
+  startedAt DateTime @default(now()) @map("started_at") @db.Timestamptz
+  @@map("ai_usage_tracking")
+}
+
+model AiUsageEvent {
+  id               String   @id
+  occurredAt       DateTime @map("occurred_at") @db.Timestamptz
+  model            String
+  tier             String
+  status           String
+  imageCount       Int      @map("image_count")
+  inputTokens      Int?     @map("input_tokens")
+  outputTokens     Int?     @map("output_tokens")
+  cachedTokens     Int?     @map("cached_tokens")
+  cacheWriteTokens Int?     @map("cache_write_tokens")
+  costUsd          Decimal? @map("cost_usd") @db.Decimal(20, 12)
+  priceVersion     String   @map("price_version")
+  @@index([occurredAt])
+  @@map("ai_usage_events")
+}
