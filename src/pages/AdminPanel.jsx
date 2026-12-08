@@ -1,3 +1,4 @@
+import AdminOrdersTab from '../components/admin/AdminOrdersTab';
 import AiUsageTab from '../components/admin/AiUsageTab';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -29,7 +30,7 @@ export default function AdminPanel() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab');
-  const currentTab = ['users', 'ai', 'activity', 'items', 'payments', 'images', 'banners', 'codes'].includes(tab) ? tab : 'users';
+  const currentTab = ['users', 'orders', 'ai', 'activity', 'items', 'payments', 'images', 'banners', 'codes'].includes(tab) ? tab : 'users';
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -257,6 +258,7 @@ export default function AdminPanel() {
               <Activity className="w-4 h-4 mr-1" />
               Aktywność
             </TabsTrigger>
+            <TabsTrigger value="orders" className="flex-1 data-[state=active]:bg-[#c4a77d] data-[state=active]:text-[#1a1a1a]">Zamówienia i sprzedaż</TabsTrigger>
             <TabsTrigger value="ai" className="flex-1 data-[state=active]:bg-[#c4a77d] data-[state=active]:text-[#1a1a1a]">Zużycie AI</TabsTrigger>
             <TabsTrigger value="items" className="flex-1 data-[state=active]:bg-[#c4a77d] data-[state=active]:text-[#1a1a1a]">
               <Package className="w-4 h-4 mr-1" />
@@ -285,6 +287,7 @@ export default function AdminPanel() {
             </TabsTrigger>
           </TabsList>
 
+          <TabsContent value="orders"><AdminOrdersTab /></TabsContent>
           <TabsContent value="ai"><AiUsageTab /></TabsContent>
           <TabsContent value="activity"><ActivityTab /></TabsContent>
 

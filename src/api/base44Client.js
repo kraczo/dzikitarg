@@ -62,6 +62,7 @@ const entities = Object.fromEntries(entityNames.map(name => [name, entityClient(
 async function uploadFile({ file, private: isPrivate = false }) { const form = new FormData(); form.append('file', file); return api(`/api/uploads${isPrivate ? '?private=1' : ''}`, { method: 'POST', body: form }); }
 
 export const base44 = {
+  adminOrders: {list: filters => api('/api/admin/orders?' + new URLSearchParams(filters))},
   aiUsage: {summary: () => api('/api/admin/ai-usage')},
   offerSuggestions: {
     availability: () => api('/api/offer-suggestions', {}, false),

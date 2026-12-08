@@ -1,3 +1,4 @@
+import {registerAdminOrders} from './adminOrders.js';
 import {registerAiUsage} from './aiUsage.js';
 import { OrderFlowError } from './orderPayments.js';
 import { isPrototype } from './siteBrand.js';
@@ -73,6 +74,7 @@ export async function buildServer() {
   registerStudioDirectory(app);
   registerActivityRoutes(app);
   registerAiUsage(app);
+  registerAdminOrders(app);
   await app.register(async feature => registerWorkshopRoutes(feature));
   await registerFunctionRoutes(app);
   await registerSeoRoutes(app);

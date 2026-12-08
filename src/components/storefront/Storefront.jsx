@@ -1,4 +1,3 @@
-import LegacyAccountNotice from '@/components/LegacyAccountNotice';
 import BrandLogo from '@/components/BrandLogo';
 import { InspirationMembership } from '../item/InspirationMembership';
 import { ListableTile } from '../item/ProductListPicker';
@@ -6,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { shippingLabel } from '@/lib/workshop';
 import { productPath } from '@/lib/productPath';
-import React, { useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ArrowLeft } from 'lucide-react';
 import ItemCard from '../home/ItemCard';
@@ -31,6 +30,24 @@ function cardStep(track) {
 
 function Rail({ collection, items, params, user }) {
   const track=useRef(null);
+  const [paused,setPaused]=useState(false);
+  const interaction=useRef({hover:false,focus:false,until:0});
+  const automatic=collection.id==='nowosci';
+  useEffect(()=>{
+    const el=track.current;
+    if(!automatic || paused || !el) return;
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    const timer=window.setInterval(()=>{
+      const state=interaction.current;
+      if(motion.matches || document.hidden || state.hover || state.focus || Date.now()<state.until) return;
+      const rect=el.getBoundingClientRect();
+      if(rect.bottom<0 || rect.top>window.innerHeight) return;
+      const end=el.scrollWidth-el.clientWidth;
+      if(end<=2)return;
+      el.scrollTo({left:el.scrollLeft>=end-2?0:Math.min(end,el.scrollLeft+cardStep(el)),behavior:'smooth'});
+    },3500);
+    return ()=>window.clearInterval(timer);
+  },[automatic,paused,items]);
   const navigate = useNavigate();
   const collectionUrl = '/?kolekcja=' + collection.id;
   function openCollection(event) {
@@ -40,14 +57,22 @@ function Rail({ collection, items, params, user }) {
   const previews=items.slice(0,10);
   const productSearch = storefrontProductSearch(params, collection.id);
   function scroll(step){
+    interaction.current.until=Date.now()+7000;
     const el=track.current, end=el.scrollWidth-el.clientWidth;
     const increment=cardStep(el);
     const left=step<0 && el.scrollLeft<=2 ? end : step>0 && el.scrollLeft>=end-2 ? 0 : el.scrollLeft+step*increment;
     el.scrollTo({left,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   }
-  return <section id={collection.id} className={'frame shelf '+(collection.intro?'editorial ':'')+collection.id}>
+  return <section id={collection.id} className={'frame shelf '+(collection.intro?'editorial ':'')+collection.id}
+    onPointerEnter={e=>{if(e.pointerType==='mouse')interaction.current.hover=true;}}
+    onPointerLeave={()=>{interaction.current.hover=false;}}
+    onPointerDown={()=>{interaction.current.until=Date.now()+7000;}}
+    onPointerUp={()=>{interaction.current.until=Date.now()+7000;}}
+    onFocusCapture={()=>{interaction.current.focus=true;}}
+    onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))interaction.current.focus=false;}}>
+
     <div className="shelf-head"><div>{collection.label && <small>{collection.label}</small>}<h2><Link to={collectionUrl} onClick={openCollection}>{collection.name} <sup>↗</sup></Link></h2>{collection.intro && <p>{collection.intro}</p>}</div>
-    {previews.length>1 && <div className="arrows">{[-1,1].map(step=><button key={step} aria-label={collection.name+(step<0?' – przewiń w lewo':' – przewiń w prawo')} onClick={()=>scroll(step)}>{step<0?<ArrowLeft/>:<ArrowRight/>}</button>)}</div>}</div>
+    {previews.length>1 && <div className="arrows">{automatic && <button aria-label={paused?'Wznów przewijanie Nowo dodane':'Wstrzymaj przewijanie Nowo dodane'} aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?'▶':'Ⅱ'}</button>}{[-1,1].map(step=><button key={step} aria-label={collection.name+(step<0?' – przewiń w lewo':' – przewiń w prawo')} onClick={()=>scroll(step)}>{step<0?<ArrowLeft/>:<ArrowRight/>}</button>)}</div>}</div>
     <div ref={track} className="shelf-track" tabIndex={0} aria-label={collection.name}>{previews.map(item=><ListableTile key={item.id} item={item} user={user}><Link id={storefrontCardId(item.id,collection.id)} onClick={rememberCard} to={productPath(item)} state={{listingSearch:productSearch}}>
       <div className="shelf-image">{item.images?.[0] && <img src={item.images[0]} alt="" loading="lazy" decoding="async"/>}</div><div className="caption"><h3>{item.title}</h3><b>{item.price?.toLocaleString('pl-PL')} zł</b></div>{shippingLabel(item.workshop) && <p className="shipping-label">{shippingLabel(item.workshop)}</p>}
     </Link></ListableTile>)}</div>
@@ -176,7 +201,6 @@ export default function Storefront({items,categoryItems,loading,failed,retry,use
   return <InspirationMembership user={user}><div className="workshop">
     <StorefrontHeader onOpenBrowseLink={landing ? openHomeLink : undefined} homeUrl={fromHome ? homeUrl : undefined} homeState={fromHome ? state : undefined} user={user} query={query} searchInputRef={searchInput} onSearch={submitSearch} onPick={(kategoria,typ,anchor)=>search(typ?{kategoria,typ}:{kategoria},anchor)}/>
     <main>
-    {landing && !user && <div className="frame py-3"><LegacyAccountNotice /></div>}
     {landing && <section className="cover-photo"><div className="frame"><div className="cover-copy"><small>Polskie rękodzieło</small><h1>Znajdź coś<br/><em>swojego.</em></h1><p>Wyjątkowe przedmioty od niezależnych twórców.</p><a className="browse" href="#produkty">Odkryj rękodzieło <ArrowRight size={17}/></a></div></div></section>}
     <section className="frame listing" id="produkty">{!landing && <Link className="back" to={homeUrl} state={fromHome ? state : undefined}>← Strona główna</Link>}
     <div className="listing-head"><div><small>Od niezależnych twórców</small><h2>{title}</h2></div>
