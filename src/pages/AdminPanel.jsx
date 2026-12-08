@@ -1,3 +1,5 @@
+import AdminSort from '../components/admin/AdminSort';
+import {adminList, adminSortField, adminDate} from '@/lib/adminLists';
 import AdminOrdersTab from '../components/admin/AdminOrdersTab';
 import AiUsageTab from '../components/admin/AiUsageTab';
 import React, { useState } from 'react';
@@ -32,6 +34,8 @@ export default function AdminPanel() {
   const tab = params.get('tab');
   const currentTab = ['users', 'orders', 'ai', 'activity', 'items', 'payments', 'images', 'banners', 'codes'].includes(tab) ? tab : 'users';
   const queryClient = useQueryClient();
+  const [sorts,setSorts] = useState({users:'-created_date',items:'-created_date',payments:'-created_date'});
+  const setSort=value=>setSorts(s=>({...s,[currentTab]:value}));
   const [searchQuery, setSearchQuery] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteType, setDeleteType] = useState(null);
@@ -44,14 +48,14 @@ export default function AdminPanel() {
   });
 
   const { data: users = [] } = useQuery({
-    queryKey: ['allUsers'],
-    queryFn: () => base44.entities.User.list('-created_date', 100),
+    queryKey: ['allUsers',sorts.users],
+    queryFn: () => adminList(base44.entities.User, adminSortField(sorts.users,'full_name')),
     enabled: currentUser?.role === 'admin'
   });
 
   const { data: items = [] } = useQuery({
-    queryKey: ['allItems'],
-    queryFn: () => base44.entities.Item.list('-created_date', 100),
+    queryKey: ['allItems',sorts.items],
+    queryFn: () => adminList(base44.entities.Item, adminSortField(sorts.items,'title')),
     enabled: currentUser?.role === 'admin'
   });
 
@@ -90,8 +94,8 @@ export default function AdminPanel() {
   });
 
   const { data: payments = [] } = useQuery({
-    queryKey: ['promotePayments'],
-    queryFn: () => base44.entities.PromotePayment.list('-created_date', 100),
+    queryKey: ['promotePayments',sorts.payments],
+    queryFn: () => adminList(base44.entities.PromotePayment, adminSortField(sorts.payments,'item_title')),
     enabled: currentUser?.role === 'admin'
   });
 
@@ -234,7 +238,7 @@ export default function AdminPanel() {
       </header>
 
       <div className="px-4 py-4">
-        <div className="relative mb-4">
+        {['users','items'].includes(currentTab) && <div className="relative mb-4">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6b6560]" />
           <Input
             placeholder="Szukaj..."
@@ -242,7 +246,7 @@ export default function AdminPanel() {
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-10 bg-[#2d2a26] border-none text-[#f5f0e8] placeholder:text-[#6b6560]"
           />
-        </div>
+        </div>}
 
         <Tabs value={currentTab} onValueChange={value => {
           const next = new URLSearchParams(params);
@@ -287,6 +291,7 @@ export default function AdminPanel() {
             </TabsTrigger>
           </TabsList>
 
+          {['users','items','payments'].includes(currentTab) && <AdminSort value={sorts[currentTab]} onChange={setSort} count={currentTab==='users'}/>}
           <TabsContent value="orders"><AdminOrdersTab /></TabsContent>
           <TabsContent value="ai"><AiUsageTab /></TabsContent>
           <TabsContent value="activity"><ActivityTab /></TabsContent>
@@ -301,7 +306,7 @@ export default function AdminPanel() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-[#f5f0e8] truncate">{user.full_name || 'Brak nazwy'}</p>
-                  <p className="text-xs text-[#8b8580] truncate">{user.email}</p>
+                  <p className="text-xs text-[#8b8580] truncate">{user.email}</p><p className="text-xs mt-1">Konto utworzone: {adminDate(user.created_date)}</p><p className="text-xs mt-1">Aktywne ogłoszenia: {user.listing_count ?? 0}</p>
                   <div className="flex gap-2 mt-1">
                     {user.role === 'admin' && (
                       <span className="px-2 py-0.5 bg-[#c4a77d] text-[#1a1a1a] text-[10px] font-bold rounded">
@@ -341,6 +346,14 @@ export default function AdminPanel() {
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-[#f5f0e8] truncate">{item.title}</p>
                   <p className="text-xs text-[#8b8580] truncate">{item.created_by}</p>
+                  <div className="text-xs mt-1 space-y-1">
+                    <p>Wystawiono: {adminDate(item.created_date)}</p>
+                    {item.paid_orders_count > 0 ? <>
+                      <p>Ostatni opłacony zakup: {adminDate(item.last_paid_order_date)}</p>
+                      <p>Potwierdzenie płatności: {adminDate(item.last_payment_date)}</p>
+                      <p>Opłacone zamówienia: {item.paid_orders_count}</p>
+                    </> : <p>{item.sale_stage === 'reserved' ? 'Zarezerwowane — oczekuje na potwierdzenie' : item.sale_stage === 'awaiting_payment' ? 'Oczekuje na płatność' : item.status === 'sold' ? 'Sprzedane — brak zapisanej daty opłaconego zakupu' : 'Brak opłaconej sprzedaży'}</p>}
+                  </div>
                   <div className="flex gap-2 mt-1 flex-wrap">
                     <span className={`px-2 py-0.5 text-[10px] font-bold rounded flex items-center gap-1 ${
                       item.type === 'auction' 
@@ -489,7 +502,7 @@ export default function AdminPanel() {
                       <div className="flex gap-2 mt-1 flex-wrap items-center">
                         <span className="text-[#c4a77d] text-xs font-bold">{payment.amount} zł</span>
                         <span className="text-[10px] text-[#6b6560]">
-                          {payment.created_date ? new Date(payment.created_date).toLocaleDateString('pl-PL') : ''}
+                          Utworzono: {adminDate(payment.created_date)}
                         </span>
                         <span className={`px-2 py-0.5 text-[10px] font-bold rounded ${
                           payment.status === 'paid' ? 'bg-[#c23a3a]/20 text-[#c23a3a]' :

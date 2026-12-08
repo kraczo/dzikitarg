@@ -1,3 +1,5 @@
+import AdminSort from './AdminSort';
+import {adminList,adminSortField,adminDate} from '@/lib/adminLists';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -91,13 +93,14 @@ function BannerForm({ initial, onSave, onCancel }) {
 }
 
 export default function BannersTab() {
+  const [sort,setSort]=useState('sort_order');
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState(null);
 
   const { data: banners = [] } = useQuery({
-    queryKey: ['siteBanners'],
-    queryFn: () => base44.entities.SiteBanner.list('sort_order', 100),
+    queryKey: ['siteBanners',sort],
+    queryFn: () => adminList(base44.entities.SiteBanner,adminSortField(sort,'name')),
   });
 
   const createBanner = useMutation({
@@ -121,6 +124,7 @@ export default function BannersTab() {
 
   return (
     <div className="space-y-3">
+      <AdminSort value={sort} onChange={setSort} position/>
       {banners.map(banner => (
         <div key={banner.id}>
           {editingId === banner.id ? (
@@ -134,7 +138,7 @@ export default function BannersTab() {
               <img src={banner.image_url} alt={banner.name} className="w-full h-24 object-cover" />
               <div className="p-3 flex items-center gap-2">
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-[#f5f0e8] truncate">{banner.name}</p>
+                  <p className="text-sm font-semibold text-[#f5f0e8] truncate">{banner.name}</p><p className="text-xs mt-1">Utworzono: {adminDate(banner.created_date)}</p>
                   <p className="text-xs text-[#8b8580]">
                     {POSITIONS.find(p => p.value === banner.position)?.label}
                     {banner.link_url && <span className="ml-2 text-[#c4a77d]"><ExternalLink className="w-3 h-3 inline" /></span>}

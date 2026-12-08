@@ -114,7 +114,7 @@ function sortRows(rows: Record<string, any>[], sort?: string) {
   if (!sort) return rows;
   const desc = sort.startsWith('-');
   const key = desc ? sort.slice(1) : sort;
-  return rows.sort((a, b) => String(a[key] ?? '').localeCompare(String(b[key] ?? '')) * (desc ? -1 : 1));
+  return rows.sort((a, b) => String(a[key] ?? '').localeCompare(String(b[key] ?? ''), 'pl', {numeric: true, sensitivity: 'base'}) * (desc ? -1 : 1) || String(a.id).localeCompare(String(b.id)));
 }
 
 async function requireUser(request: FastifyRequest) {
@@ -319,15 +319,30 @@ export async function registerEntityRoutes(app: FastifyInstance) {
   });
   app.get('/api/entities/:entity', async (request, reply) => {
     const name = entityName.parse((request.params as any).entity);
-    const query = z.object({ filter: z.string().optional(), sort: z.string().optional(), limit: z.coerce.number().int().min(1).max(1000).default(100) }).parse(request.query);
+    const query = z.object({ filter: z.string().optional(), sort: z.string().optional(), offset: z.coerce.number().int().min(0).default(0), limit: z.coerce.number().int().min(1).max(1000).default(100) }).parse(request.query);
     const user = await currentUser(request);
+    if (query.offset && user?.role !== 'ADMIN') return reply.code(403).send({error:'forbidden'});
     let rows = (await findPublic(name)).map(row => serialize(name, row));
+    if (name === 'Item' && user?.role === 'ADMIN') {
+      const sales = await prisma.order.groupBy({by:['itemId'],where:{paymentStatus:'PAID',status:{not:'CANCELLED'}},_max:{createdAt:true,paymentConfirmedAt:true},_count:{_all:true}});
+      const items = await prisma.item.findMany({select:{id:true,legacyId:true}});
+      const ids = new Map(items.map(item=>[item.id,publicId(item)]));
+      const byId = new Map(sales.map(sale=>[ids.get(sale.itemId),sale]));
+      rows = rows.map(row=>{const sale=byId.get(row.id);return {...row,paid_orders_count:sale?._count._all??0,last_paid_order_date:date(sale?._max.createdAt)??null,last_payment_date:date(sale?._max.paymentConfirmedAt)??null};});
+    }
+    if (name === 'User' && user?.role === 'ADMIN') {
+      const counts = await prisma.item.groupBy({by:['sellerId'],where:{status:'AVAILABLE'},_count:{_all:true}});
+      const owners = await prisma.user.findMany({select:{id:true,legacyId:true}});
+      const ids = new Map(owners.map(owner=>[owner.id,publicId(owner)]));
+      const byId = new Map(counts.map(row=>[ids.get(row.sellerId),row._count._all]));
+      rows = rows.map(row=>({...row,listing_count:byId.get(row.id)??0}));
+    }
     if (name === 'User' && user?.role !== 'ADMIN') rows = rows.map(row => row.email === user?.email ? row : ({ id: row.id, has_public_studio: row.has_public_studio, created_date: row.created_date, email: row.email, full_name: row.full_name, role: row.role, avatar_url: row.avatar_url, bio: row.bio, city: row.city, province: row.province, portfolio_active: row.portfolio_active, user_type: row.user_type, show_phone: row.show_phone, show_email: row.show_email, ...(row.show_phone ? { phone: row.phone } : {}) }));
     if (name === 'Message') rows = user ? rows.filter(row => row.sender_email === user.email || row.receiver_email === user.email) : [];
     if (name === 'Order') rows = user ? rows.filter(row => row.buyer_email === user.email || row.seller_email === user.email || user.role === 'ADMIN') : [];
     if (name === 'PromotePayment' && user?.role !== 'ADMIN') rows = rows.filter(row => row.user_email === user?.email);
     const filter = query.filter ? z.record(z.any()).parse(JSON.parse(query.filter)) : {};
-    return sortRows(rows.filter(row => matches(row, filter)), query.sort).slice(0, query.limit);
+    return sortRows(rows.filter(row => matches(row, filter)), query.sort).slice(query.offset, query.offset + query.limit);
   });
   app.post('/api/entities/:entity', { onRequest: app.csrfProtection }, async (request, reply) => {
     const name = entityName.parse((request.params as any).entity);

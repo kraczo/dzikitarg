@@ -50,7 +50,7 @@ async function api(url, options = {}, showProgress = true) {
 function entityClient(name) {
   const base = `/api/entities/${name}`;
   return {
-    list(sort, limit) { const q = new URLSearchParams(); if (sort) q.set('sort', sort); if (limit) q.set('limit', String(limit)); return api(`${base}?${q}`); },
+    list(sort, limit, offset) { const q = new URLSearchParams(); if (offset) q.set('offset', String(offset)); if (sort) q.set('sort', sort); if (limit) q.set('limit', String(limit)); return api(`${base}?${q}`); },
     filter(filter = {}, sort, limit) { const q = new URLSearchParams({ filter: JSON.stringify(filter) }); if (sort) q.set('sort', sort); if (limit) q.set('limit', String(limit)); return api(`${base}?${q}`); },
     create(data) { return api(base, { method: 'POST', body: JSON.stringify(data) }); },
     update(id, data) { return api(`${base}/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }); },

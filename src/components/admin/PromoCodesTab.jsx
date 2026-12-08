@@ -1,3 +1,5 @@
+import AdminSort from './AdminSort';
+import {adminList,adminSortField,adminDate} from '@/lib/adminLists';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -8,6 +10,7 @@ function randomCode() {
 }
 
 export default function PromoCodesTab() {
+  const [sort,setSort]=useState('-created_date');
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [newCode, setNewCode] = useState('');
@@ -16,8 +19,8 @@ export default function PromoCodesTab() {
   const [copied, setCopied] = useState(null);
 
   const { data: codes = [] } = useQuery({
-    queryKey: ['promoCodes'],
-    queryFn: () => base44.entities.PromoCode.list('-created_date', 100),
+    queryKey: ['promoCodes',sort],
+    queryFn: () => adminList(base44.entities.PromoCode,adminSortField(sort,'code')),
   });
 
   const createCode = useMutation({
@@ -60,6 +63,7 @@ export default function PromoCodesTab() {
 
   return (
     <div className="space-y-3">
+      <AdminSort value={sort} onChange={setSort} />
       {codes.map(c => (
         <div key={c.id} className={`bg-[#2d2a26] rounded-xl p-4 flex items-center gap-3 ${!c.active ? 'opacity-50' : ''}`}>
           <div className="w-10 h-10 rounded-full bg-[#c4a77d]/20 flex items-center justify-center flex-shrink-0">
@@ -72,7 +76,7 @@ export default function PromoCodesTab() {
                 {copied === c.id ? <Check className="w-3.5 h-3.5 text-[#7cb587]" /> : <Copy className="w-3.5 h-3.5" />}
               </button>
             </div>
-            <p className="text-xs text-[#8b8580] truncate">{c.description || '—'}</p>
+            <p className="text-xs text-[#8b8580] truncate">{c.description || '—'}</p><p className="text-xs mt-1">Utworzono: {adminDate(c.created_date)}</p>
             <div className="flex gap-2 mt-1 text-[10px] text-[#6b6560]">
               <span>Użyć: {c.uses_left !== null && c.uses_left !== undefined ? c.uses_left : '∞'}</span>
               <span>·</span>
