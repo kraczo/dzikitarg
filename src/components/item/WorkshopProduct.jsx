@@ -121,6 +121,11 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
             {available && <p>Minimalna oferta: {money(bid.min)}</p>}
           </div>}
 
+          {!isAuction && item.workshop?.personalization && <div className="my-4 space-y-1 text-sm [overflow-wrap:anywhere]">
+            <strong>Personalizacja w cenie</strong>
+            {item.workshop.personalization.prompt && <p className="whitespace-pre-wrap">{item.workshop.personalization.prompt}</p>}
+            <p>{item.workshop.personalization.required ? 'Wpisz treść przy składaniu zamówienia' : 'Treść możesz wpisać przy składaniu zamówienia'} · do {item.workshop.personalization.limit} znaków</p>
+          </div>}
           <div className="action-row">
             {available && isAuction && user && <input aria-label="Twoja oferta w złotych" type="number" min={bid.min} step=".01" value={bid.amount} onChange={e=>bid.setAmount(e.target.value)} placeholder={String(bid.min)} />}
             {available && <button className="buy-btn" onClick={isAuction ? bid.submit : () => buy(selected?.size)} disabled={(variants.length > 0 && !selected) || isAuction && user && (!Number.isFinite(parseFloat(bid.amount)) || Number(bid.amount)<bid.min || bid.pending)}>

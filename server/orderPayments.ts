@@ -1,4 +1,4 @@
-import { parcelCount, releaseStock,orderLabel,basketLines } from './basket.js';
+import { parcelCount, releaseStock,orderLabel,totalUnits } from './basket.js';
 import { inpostNumber, sendTrackingEmail, trackingLinks } from './shipmentTracking.js';
 import { Prisma } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
@@ -56,7 +56,7 @@ function instructions(order: Order, shipping: Prisma.Decimal, total: Prisma.Deci
   const recipient = seller.shippingName || seller.fullName || seller.email;
   return [
     `Zamówienie ${orderNumber(order)} na „${orderLabel(order)}”.`,
-    `Wartość produktów (${basketLines(order).length || order.quantity} szt.): ${money(order.amount)}`,
+    `Wartość produktów (${totalUnits(order)} szt.): ${money(order.amount)}`,
     `Dostawa: ${money(shipping)}`,
     `Razem do zapłaty: ${money(total)}`,
     `Odbiorca: ${recipient}`,

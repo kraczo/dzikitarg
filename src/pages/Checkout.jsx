@@ -1,3 +1,4 @@
+import { PersonalizationField, PersonalizationText } from '@/components/item/Personalization';
 import {cartQuery} from '@/components/item/Basket';
 import {readCart,writeCart,resolveCart,compatible,parcels} from '@/lib/basket';
 import DeliveryAddressFields from '@/components/DeliveryAddressFields';
@@ -30,6 +31,8 @@ const paymentMethods = [
   { id: 'transfer', label: 'Przelew bankowy', icon: CreditCard, desc: 'Przelew na rachunek sprzedawcy' },
 ];
 
+const checkoutError = error => error?.data?.message || error?.message;
+
 export default function Checkout() {
   const params = new URLSearchParams(useLocation().search);
   const itemId = params.get('id');
@@ -59,6 +62,7 @@ function OrderForm({ itemId, requestedSize,cart }) {
   const [guestEmailSent, setGuestEmailSent] = useState(true);
   const [receipt, setReceipt] = useState(null);
   const [checkoutKey] = useState(() => crypto.randomUUID());
+  const [answers, setAnswers] = useState({});
   const [quantity, setQuantity] = useState(1);
   const [guest, setGuest] = useState({ name: '', email: '', terms: false, website: '' });
 
@@ -98,7 +102,15 @@ function OrderForm({ itemId, requestedSize,cart }) {
   const deliveryFee = fees[shippingMethod] * parcelCount;
   const subtotal=Math.round(unitPrice*100)*quantity+lines.slice(1).reduce((n,x)=>n+Math.round(x.price*100),0);
   const total = subtotal + deliveryFee;
-  const quote = { ...(multi && {extras:rows.slice(1).map(({id,size})=>({id,size}))}), ...(variant && {variant_size:variant.size}), checkout_key: checkoutKey, total_grosz: total };
+  const works = [item,...lines.slice(1)];
+  const answer = work => work?.workshop?.personalization ? answers[work.id]?.trim() || undefined : undefined;
+  const personalized = works.filter(work => work?.workshop?.personalization);
+  const invalidAnswer = personalized.some(work => {
+    const rule = work.workshop.personalization;
+    return (rule.required && !answer(work)) || answers[work.id]?.length > rule.limit;
+  });
+  const quote = { personalization:answer(item),
+    ...(multi && {extras:lines.slice(1).map(work=>({id:work.id,size:work.size,personalization:answer(work)}))}), ...(variant && {variant_size:variant.size}), checkout_key: checkoutKey, total_grosz: total };
   const availableMethods = paymentMethods.filter(method => item?.available_payment_methods?.includes(method.id));
   const selectedMethod = availableMethods.find(method => method.id === preferredMethod) ?? availableMethods[0];
   const paymentMethod = selectedMethod?.id ?? 'arrange';
@@ -158,7 +170,7 @@ function OrderForm({ itemId, requestedSize,cart }) {
       });
     },
     onError: error => {
-      if (['payment_method_unavailable','checkout_quote_changed','item_unavailable'].includes(error.message)){refetch();if(cart)group.refetch()}
+      if (['payment_method_unavailable','checkout_quote_changed','item_unavailable','personalization_changed'].includes(checkoutError(error))){refetch();if(cart)group.refetch()}
     },
     onSuccess: result => {
       queryClient.invalidateQueries({queryKey:cartQuery.queryKey});
@@ -231,7 +243,11 @@ function OrderForm({ itemId, requestedSize,cart }) {
   const summary = <section className="checkout-summary">
     <h2>Podsumowanie zamówienia</h2>
     <p>{item.title}</p>
-    {multi && (receipt?.basket||lines).slice(1).map(i=><p key={i.item_id||i.id}>+ {i.title} {i.size} · {formatGrosz(i.price*100)}</p>)}
+    <PersonalizationText text={receipt ? receipt.basket?.[0]?.personalization : answer(item)}/>
+    {multi && (receipt?.basket||lines).slice(1).map(i=><div key={i.item_id||i.id}>
+      <p>+ {i.title} {i.size} · {formatGrosz(i.price*100)}</p>
+      <PersonalizationText text={receipt ? i.personalization : answer(i)}/>
+    </div>)}
     <dl>
       {(receipt?.variant_size || variant?.size) && <div><dt>Rozmiar</dt><dd>{receipt?.variant_size || variant.size}</dd></div>}
       <div><dt>Wartość produktów</dt><dd>{multi?'Liczba prac · '+lines.length+' · ':orderedQty+' × '+formatGrosz(receipt ? goods / orderedQty : Math.round(unitPrice * 100))+' = '}{formatGrosz(goods)}</dd></div>
@@ -327,7 +343,7 @@ function OrderForm({ itemId, requestedSize,cart }) {
         </div>
       </div>
 
-      <form className="px-4 space-y-4" onSubmit={event => { event.preventDefault(); if (!needsSize && !sendRequest.isPending) sendRequest.mutate(); }}>
+      <form className="px-4 space-y-4" onSubmit={event => { event.preventDefault(); if (!needsSize && !invalidAnswer && !sendRequest.isPending) sendRequest.mutate(); }}>
         {variants.length > 0 && <SizePicker variants={variants} value={variant?.size || ''} onChange={setSizeChoice}/>}
         {needsSize && sizeChoice && <p role="alert">Wybrany rozmiar jest już niedostępny. <Link to={returnHref}>Wróć do oferty</Link></p>}
         {!multi && item.quantity > 1 && <div>
@@ -336,6 +352,8 @@ function OrderForm({ itemId, requestedSize,cart }) {
             onChange={e => setQuantity(Number(e.target.value))}
             className="mt-1 bg-[#2d2a26] border-none text-[#f5f0e8]" />
         </div>}
+        {personalized.map(work => <PersonalizationField key={work.id} item={work} quantity={multi ? 1 : quantity}
+          value={answers[work.id] || ''} onChange={text=>setAnswers(previous=>({...previous,[work.id]:text}))}/>)}
         {isGuest && <div className="space-y-3 rounded-xl border border-[#c4a77d]/30 bg-[#2d2a26] p-4">
           <h2 className="font-semibold text-[#f5f0e8]">Kupujesz bez zakładania konta</h2>
           <p className="text-xs text-[#8b8580]">Potwierdzenie i dalsze informacje o zamówieniu otrzymasz e-mailem.</p>
@@ -454,7 +472,7 @@ function OrderForm({ itemId, requestedSize,cart }) {
 
         <Button
           type="submit"
-          disabled={sendRequest.isPending || needsSize}
+          disabled={sendRequest.isPending || needsSize || invalidAnswer}
           className="w-full h-12 bg-[#c23a3a] hover:bg-[#d44a4a] text-white font-bold mt-2"
         >
           {sendRequest.isPending ? (
@@ -463,7 +481,7 @@ function OrderForm({ itemId, requestedSize,cart }) {
             <><span>Zamawiam z obowiązkiem zapłaty</span>{' · '}{formatGrosz(total)}</>
           )}
         </Button>
-        {sendRequest.isError && <p role="alert" className="text-sm text-[#c23a3a]">{sendRequest.error?.message === 'checkout_quote_changed' ? 'Cena lub dostawa uległa zmianie. Sprawdź aktualną kwotę i zamów ponownie.' : sendRequest.error?.message === 'payment_method_unavailable' ? 'Sprzedawca zmienił dostępne metody płatności. Sprawdź wybór i złóż zamówienie ponownie.' : sendRequest.error?.message === 'item_unavailable' ? 'Wybrana liczba sztuk nie jest już dostępna. Odśwież stronę.' : 'Nie udało się złożyć zamówienia. Sprawdź dane i spróbuj ponownie.'}</p>}
+        {sendRequest.isError && <p role="alert" className="text-sm text-[#c23a3a]">{checkoutError(sendRequest.error) === 'personalization_changed' ? 'Sprawdź wymagania personalizacji i uzupełnij treść dla każdej pracy.' : checkoutError(sendRequest.error) === 'checkout_quote_changed' ? 'Cena lub dostawa uległa zmianie. Sprawdź aktualną kwotę i zamów ponownie.' : checkoutError(sendRequest.error) === 'payment_method_unavailable' ? 'Sprzedawca zmienił dostępne metody płatności. Sprawdź wybór i złóż zamówienie ponownie.' : checkoutError(sendRequest.error) === 'item_unavailable' ? 'Wybrana liczba sztuk nie jest już dostępna. Odśwież stronę.' : 'Nie udało się złożyć zamówienia. Sprawdź dane i spróbuj ponownie.'}</p>}
       </form>
     </div>
   );

@@ -135,3 +135,15 @@
   .checkout-flow button[aria-pressed] .w-11 { width: 36px; height: 36px; flex: none; }
   .checkout-flow .checkout-summary dl > div { flex-direction: column; }
 }
+
+.checkout-flow .checkout-personalization {
+  padding: 16px; border: 1px solid var(--night-line, #bba593); border-radius: 8px;
+  background: var(--night-surface, #fffcf6); overflow-wrap: anywhere;
+}
+.checkout-personalization label { display: block; margin-bottom: 8px; }
+.checkout-flow .checkout-personalization textarea {
+  display: block; width: 100%; margin: 10px 0 4px; padding: 10px 12px; font-size: 16px;
+  background: transparent; color: inherit; border: 1px solid var(--night-line, #a18c79);
+  border-radius: 6px; resize: vertical;
+}
+.checkout-personalization textarea:focus { outline: 2px solid var(--night-accent, #934623); outline-offset: 2px; }

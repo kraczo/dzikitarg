@@ -1,3 +1,4 @@
+import { OrderLines } from '@/components/item/Personalization';
 import { ShipmentForm, TrackingLinks } from '@/components/profile/ShipmentTracking';
 import OrderPaymentDetails from '@/components/profile/OrderPaymentDetails';
 import { confirmedOrderLabel } from '@/lib/saleStatus';
@@ -105,7 +106,7 @@ function PendingOrderCard({ order, item, seller, onConfirm, onReject, isLoading 
           </div>
         </div>
 
-        {order.basket?.map(line=><p className="text-sm" key={line.item_id}>{line.title} {line.size} · {Number(line.price).toLocaleString('pl-PL')} zł</p>)}
+        <OrderLines lines={order.basket}/>
                   {/* Buyer details */}
         <div className="bg-[#2d2a26] rounded-xl p-3 space-y-2">
           <p className="text-xs text-[#8b8580] font-semibold uppercase tracking-wide mb-2">Dane kupującego</p>
@@ -387,7 +388,7 @@ export default function MySales() {
                     </span>
                   </Link>
 
-                  {order.basket?.map(line=><p className="text-sm" key={line.item_id}>{line.title} {line.size} · {Number(line.price).toLocaleString('pl-PL')} zł</p>)}
+                  <OrderLines lines={order.basket}/>
                   {/* Buyer details */}
                   <div className="bg-[#1a1a1a] rounded-xl p-3 space-y-1.5">
                     <p className="text-xs text-[#8b8580] font-semibold uppercase tracking-wide mb-2">Dane kupującego</p>

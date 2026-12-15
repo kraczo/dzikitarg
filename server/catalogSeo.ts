@@ -11,6 +11,7 @@ const intros: Record<string, string> = {
   handmade_paintings: 'Zobacz, jak artyści pracują z kolorem i fakturą. Przed zakupem sprawdź format pracy, technikę i sposób oprawy.',
   handmade_paintings_poster: 'Szukasz plakatu do konkretnej ramy? Porównaj dostępne formaty i sprawdź, czy wymiary obejmują biały margines.',
   handmade_jewelry: 'Porównaj biżuterię od niezależnych twórców. Przy wyborze sprawdź wymiary, rodzaj zapięcia i skład elementów stykających się ze skórą.',
+  handmade_home_pets: 'Ręcznie wykonane akcesoria dla zwierząt. Przy wyborze legowiska, miski, obroży lub zawieszki sprawdź wymiary, materiały i możliwości personalizacji.',
   handmade_home: 'Odkryj ręcznie wykonane dekoracje do domu. Porównaj ich wymiary, faktury i kolory w świetle dziennym.',
   handmade_kitchen: 'Przejrzyj przedmioty do kuchni i na stół. W opisie sprawdź sposób pielęgnacji oraz przeznaczenie do kontaktu z żywnością.',
   handmade_lighting: 'Porównaj lampy i dekoracje świetlne. Zwróć uwagę na wymiary, rodzaj zasilania i to, czy twórca dołącza źródło światła.',
@@ -82,6 +83,7 @@ export const guides: Record<string, { heading:string; text:string }[]> = {
   'dla-mamy': [{heading:'Jak wybrać prezent, jeśli nie znasz rozmiaru?',text:'Zamiast pierścionka wybierz wiszący naszyjnik z podaną długością łańcuszka albo filiżankę. Jeśli to prezent wysyłany bezpośrednio do mamy, zapytaj o pakowanie przed złożeniem zamówienia.'}],
   'na-parapetowke': [{heading:'Co kupić do małej kuchni?',text:'Wybierz naczynie, które da się schować w szafce lub ustawić na stole obok innych talerzy. Przy zestawach poproś o wymiary po złożeniu i sprawdź, czy podana cena dotyczy całego kompletu.'}],
   handmade_jewelry: [{heading:'Co sprawdzić przy biżuterii artystycznej?',text:'Porównaj długość łańcuszka z własnym naszyjnikiem. W kolczykach osobno sprawdź materiał sztyftu i ozdoby. Jeśli nie ma tych danych, zapytaj autora przed zakupem.'}],
+  handmade_home_pets: [{heading:'Jak zamówić zawieszkę z imieniem?',text:'Sprawdź, czy twórca oferuje personalizację. W formularzu zamówienia wpisz imię dokładnie tak, jak ma się pojawić na zawieszce. Przed zakupem sprawdź pisownię i wielkość liter.'}],
   handmade_home: [{heading:'Jak ocenić skalę dekoracji ze zdjęcia?',text:'Zaznacz jej obrys taśmą papierową na fragmencie kartonu. Ustaw go w docelowym miejscu i sprawdź z kilku kroków, czy ozdoba nie zasłoni innych przedmiotów.'}],
   handmade_ceramics_mug: [
     { heading:'Jak dobrać wielkość kubka?', text:'Napełnij swój ulubiony kubek do zwykłego poziomu, a następnie przelej napój do miarki. Porównaj wynik z pojemnością w ofercie. Jeśli jest podana do samego brzegu, zostaw zapas na mleko lub piankę.' },

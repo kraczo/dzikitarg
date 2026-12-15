@@ -199,6 +199,7 @@ export default function ItemCard({ item, cardId, detailState, auction, isFavorit
         <h3 className="font-medium text-[#f5f0e8] text-sm line-clamp-2 leading-tight group-hover:text-[#c4a77d] transition-colors">
           {item.title}
         </h3>
+        {prototypeSite && !isAuction && item.workshop?.personalization && <p className="shipping-label">Personalizacja w cenie</p>}
         {prototypeSite && shippingLabel(item.workshop) && <p className="shipping-label">{shippingLabel(item.workshop)}</p>}
         {showCreator && creatorName && <div className="prototype-maker-line">{creatorAvatar ? <img src={creatorAvatar} alt="" /> : <span className="prototype-maker-initial">{creatorName.slice(0, 1).toUpperCase()}</span>}<span>{creatorName}</span></div>}
         <div className="flex items-center gap-2">

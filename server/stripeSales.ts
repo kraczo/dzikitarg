@@ -1,4 +1,4 @@
-import { releaseStock, orderLabel, basketLines } from './basket.js';
+import { releaseStock, orderLabel, totalUnits } from './basket.js';
 import Stripe from 'stripe';
 import { OrderFlowError } from './orderError.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -96,7 +96,7 @@ export async function createSaleCheckout(order: Sale, fee: number, request: Fast
           unit_amount: order.totalAmount.times(100).toNumber(),
           product_data: {
             name: orderLabel(order).slice(0,200),
-            description: `${basketLines(order).length || order.quantity} szt. • dostawa ${order.shippingCost.toFixed(2)} zł`,
+            description: `${totalUnits(order)} szt. • dostawa ${order.shippingCost.toFixed(2)} zł`,
           },
         },
       },

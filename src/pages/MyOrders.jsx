@@ -1,3 +1,4 @@
+import { OrderLines } from '@/components/item/Personalization';
 import { TrackingLinks } from '@/components/profile/ShipmentTracking';
 import { confirmedOrderLabel } from '@/lib/saleStatus';
 import React, { useState } from 'react';
@@ -113,7 +114,7 @@ export default function MyOrders() {
                 </div>
 
                 {['confirmed', 'shipped', 'delivered'].includes(order.status) && <div className="text-sm space-y-1">
-                  {order.basket?.map(line=><p className="text-sm" key={line.item_id}>{line.title} {line.size} · {Number(line.price).toLocaleString('pl-PL')} zł</p>)}
+                  <OrderLines lines={order.basket}/>
                   <p>W tym dostawa {Number(order.shipping_cost).toLocaleString('pl-PL')} zł</p>
                   {order.payment_status === 'paid' && <p>Wpłata potwierdzona.</p>}
                   {order.status==='confirmed' && order.payment_status==='pending' && ['blik','transfer'].includes(order.payment_method) && <p>{order.reservation_due_at && <>Termin rezerwacji · {new Date(order.reservation_due_at).toLocaleString('pl-PL')}. </>}Jeśli przelew już wysłano, nie ponawiaj płatności.</p>}

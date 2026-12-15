@@ -1,3 +1,4 @@
+import { PersonalizationSettings } from '@/components/item/Personalization';
 import {scoreOffer} from '../../../server/offerQuality';
 import React, {useMemo} from 'react';
 import {useQuery} from '@tanstack/react-query';
@@ -40,6 +41,7 @@ export default function OfferDetails({data,images,change,price,type,itemId,varia
     </details>
     {dimensions && !d.dimensions && <button className="underline" type="button" onClick={()=>set('dimensions',dimensions)}>Użyj wymiarów z opisu · {dimensions}</button>}
     {clean && clean!==data.description && <details><summary>Uporządkuj pisownię i odstępy</summary><p>{clean}</p><button type="button" onClick={()=>change('description',clean)}>Zastosuj poprawki</button></details>}
+    {type==='listing' && <PersonalizationSettings rule={d.personalization} onChange={value=>set('personalization',value)}/>}
     {type==='listing' && <label className="offer-field">Wspólna wysyłka
       <select value={d.bundleLimit||1} onChange={e=>set('bundleLimit',Number(e.target.value))}>
         <option value="1">Wysyłam osobno</option>

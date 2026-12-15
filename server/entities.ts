@@ -1,5 +1,5 @@
 import { displayReview, publicReviewSelect, studioTrust, writeReview } from './reviewTrust.js';
-import { basketLines, parcelCount, extrasSchema, matchesBasket, orderLabel, quoteBasket } from './basket.js';
+import { basketLines, parcelCount, extrasSchema, personalizationSchema, matchesBasket, orderLabel, quoteBasket } from './basket.js';
 import { publicationFee, feesApply, platformFee, proBps } from './tariff.js';
 import { createSaleCheckout } from './stripeSales.js';
 import { Prisma } from '@prisma/client';
@@ -80,7 +80,7 @@ function serialize(name: EntityName, row: any, viewer:Viewer=null): Record<strin
     case 'LiveAuction': return { ...base, title: row.title, description: row.description, thumbnail: row.thumbnail, scheduled_time: date(row.scheduledTime), status: lower(row.status), stream_url: row.streamUrl, viewer_count: row.viewerCount, current_item_id: row.currentItem?.legacyId ?? row.currentItemId, items: row.itemIds };
     case 'ChatMessage': return { ...base, live_auction_id: publicId(row.liveAuction), sender_name: row.senderName, sender_email: reference(row.sender,viewer), message: row.message, type: lower(row.type) };
     case 'Message': return { ...base, item_id: publicId(row.item), sender_email: reference(row.sender,viewer), receiver_email: reference(row.receiver,viewer), message: row.message, image_url: row.imageUrl, file_url: row.fileUrl, file_name: row.fileName, proposed_price: num(row.proposedPrice), type: lower(row.type), read: Boolean(row.readAt) };
-    case 'Order': return { ...base, parcels:parcelCount(row), basket:row.basket?.map(({item_id,title,size,price,quantity}:any)=>({item_id,title,size,price,quantity})), reservation_due_at:date(row.reservationDueAt),reminder_at:date(row.reminderAt), checkout_url: row.stripeUrl, platform_fee_grosz: row.platformFeeGrosz, variant_size: row.variantSize, variant_unit_price: num(row.variantUnitPrice), shipping_size: row.shippingSize, payment_email_pending: Boolean(row.guestEmail && row.paymentInstructionsCiphertext && !row.paymentEmailSentAt && row.paymentStatus === 'PENDING' && row.status === 'CONFIRMED'), item_id: publicId(row.item), buyer_email: row.buyer?.email ?? row.guestEmail, guest: !row.buyerId, seller_email: reference(row.item?.seller,viewer), buyer_name: row.buyerName, buyer_phone: row.buyerPhone, quantity: row.quantity, amount: num(row.amount), shipping_cost: num(row.shippingCost), total_amount: num(row.totalAmount), payment_method: row.paymentMethod, payment_status: lower(row.paymentStatus), status: lower(row.status), shipping_method: lower(row.shippingMethod), shipping_address: row.shippingAddress, shipping_city: row.shippingCity, shipping_postal: row.shippingPostal, paczkomat_id: row.paczkomatId, pickup_point_address: row.pickupPointAddress, tracking_number: row.trackingNumber, tracking_links: trackingLinks(row), tracking_email_pending: Boolean(row.trackingEmailDueAt), payment_confirmed_at: date(row.paymentConfirmedAt), notes: row.notes };
+    case 'Order': return { ...base, parcels:parcelCount(row), basket:row.basket?.map(({item_id,title,size,price,quantity,personalization,prompt}:any)=>({item_id,title,size,price,quantity,personalization,prompt})), reservation_due_at:date(row.reservationDueAt),reminder_at:date(row.reminderAt), checkout_url: row.stripeUrl, platform_fee_grosz: row.platformFeeGrosz, variant_size: row.variantSize, variant_unit_price: num(row.variantUnitPrice), shipping_size: row.shippingSize, payment_email_pending: Boolean(row.guestEmail && row.paymentInstructionsCiphertext && !row.paymentEmailSentAt && row.paymentStatus === 'PENDING' && row.status === 'CONFIRMED'), item_id: publicId(row.item), buyer_email: row.buyer?.email ?? row.guestEmail, guest: !row.buyerId, seller_email: reference(row.item?.seller,viewer), buyer_name: row.buyerName, buyer_phone: row.buyerPhone, quantity: row.quantity, amount: num(row.amount), shipping_cost: num(row.shippingCost), total_amount: num(row.totalAmount), payment_method: row.paymentMethod, payment_status: lower(row.paymentStatus), status: lower(row.status), shipping_method: lower(row.shippingMethod), shipping_address: row.shippingAddress, shipping_city: row.shippingCity, shipping_postal: row.shippingPostal, paczkomat_id: row.paczkomatId, pickup_point_address: row.pickupPointAddress, tracking_number: row.trackingNumber, tracking_links: trackingLinks(row), tracking_email_pending: Boolean(row.trackingEmailDueAt), payment_confirmed_at: date(row.paymentConfirmedAt), notes: row.notes };
     case 'Portfolio': return { ...base, artist_email: reference(row.artist,viewer), bio: row.bio, images: row.images, instagram: row.instagram, website: row.website, styles: row.styles, theme: row.theme, palette: row.palette };
     case 'PromoCode': return { ...base, code: row.code, description: row.description, active: row.active, uses_left: row.usesLeft, total_uses: row.totalUses };
     case 'PromotePayment': return { ...base, item_id: row.item ? publicId(row.item) : null, user_email: row.user?.email, item_title: row.itemTitle, stripe_session_id: row.stripeSessionId, amount: num(row.amount), type: lower(row.type), status: lower(row.status) };
@@ -147,13 +147,14 @@ async function placeOrder(input: any, buyer: any | null, request: FastifyRequest
   const key = z.string().uuid().safeParse(input.checkout_key);
   if (!key.success || !Number.isSafeInteger(input.total_grosz)) throw new OrderFlowError(409, 'checkout_quote_changed');
   const extras=extrasSchema.parse(input.extras??[]);
+  const personalization = personalizationSchema.parse(input.personalization);
   const itemId = z.string().min(1).parse(input.item_id);
   const { order, created } = await prisma.$transaction(async tx => {
     const item = await byPublicId(tx.item, itemId, { seller: true });
     if (!item) throw Object.assign(new Error('not_found'), { statusCode: 404 });
     const prior = await tx.order.findUnique({ where: { checkoutKey: key.data }, include: orderDetails });
     if (prior) {
-      if (!matchesBasket(prior,extras) || prior.variantSize !== (input.variant_size ?? null) || prior.itemId !== item.id || prior.buyerId !== (buyer?.id ?? null) || prior.guestEmail !== (guestEmail ?? null)) throw new OrderFlowError(409, 'checkout_conflict');
+      if (!matchesBasket(prior,extras,personalization) || prior.variantSize !== (input.variant_size ?? null) || prior.itemId !== item.id || prior.buyerId !== (buyer?.id ?? null) || prior.guestEmail !== (guestEmail ?? null)) throw new OrderFlowError(409, 'checkout_conflict');
       return { order: prior, created: false };
     }
     if (item.type !== 'LISTING' || item.status !== 'AVAILABLE') throw Object.assign(new Error('item_unavailable'), { statusCode: 409 });
@@ -178,7 +179,7 @@ async function placeOrder(input: any, buyer: any | null, request: FastifyRequest
     const variant = variants.find(option => option.size === input.variant_size);
     if (!variant && (variants.length || input.variant_size != null)) throw new OrderFlowError(409, 'checkout_quote_changed');
     const unitPrice = variant ? new Prisma.Decimal(variant.price) : item.price;
-    const {amount,basket,parcels}=await quoteBasket(tx,item,variant?.size,unitPrice,quantity,extras);
+    const {amount,basket,parcels}=await quoteBasket(tx,item,variant?.size,unitPrice,quantity,extras,personalization);
     const shippingCost = fee * parcels / 100;
     const total = amount.plus(shippingCost);
     if (!total.times(100).equals(input.total_grosz) || total.gte('10000000000')) throw new OrderFlowError(409, 'checkout_quote_changed');
@@ -196,7 +197,7 @@ async function placeOrder(input: any, buyer: any | null, request: FastifyRequest
   }, { isolationLevel: 'Serializable', timeout: 30000 }).catch(async error => {
     if (error?.code !== 'P2034' && error?.code !== 'P2002') throw error;
     const prior = await prisma.order.findUnique({ where: { checkoutKey: key.data }, include: orderDetails });
-    if (prior && matchesBasket(prior,extras) && (prior.itemId === itemId || prior.item.legacyId === itemId) &&
+    if (prior && matchesBasket(prior,extras,personalization) && (prior.itemId === itemId || prior.item.legacyId === itemId) &&
         prior.variantSize === (input.variant_size ?? null) && prior.buyerId === (buyer?.id ?? null) && prior.guestEmail === (guestEmail ?? null)) {
       return { order: prior, created: false };
     }
@@ -208,8 +209,10 @@ async function placeOrder(input: any, buyer: any | null, request: FastifyRequest
   const summary = orderLabel(order) + ' · ' + order.totalAmount.toFixed(2).replace('.', ',') + ' zł';
   let emailSent = Boolean(order.paymentEmailSentAt);
   if (created && order.paymentMethod !== 'stripe') {
+    const note = basketLines(order).some(line => line.personalization)
+      ? ' Szczegóły personalizacji znajdziesz w zamówieniu w panelu sprzedaży.' : '';
     await sendMail(order.item.seller.email, 'Sprzedano: ' + order.item.title,
-      'Nowe zamówienie ' + number + '. ' + summary + '. ' + (instructions ? 'Po otrzymaniu przelewu potwierdź wpłatę w panelu sprzedaży.' : 'Podaj w panelu dane do zapłaty za to zamówienie.') + ' https://dzikitarg.pl/MySales')
+      'Nowe zamówienie ' + number + '. ' + summary + '. ' + (instructions ? 'Po otrzymaniu przelewu potwierdź wpłatę w panelu sprzedaży.' : 'Podaj w panelu dane do zapłaty za to zamówienie.') + note + ' https://dzikitarg.pl/MySales')
       .catch(error => request.log.error(error, 'Seller order notification failed'));
   }
   if (guestEmail && instructions) {
@@ -336,6 +339,7 @@ export async function registerEntityRoutes(app: FastifyInstance) {
     if (!process.env.SMTP_HOST || !process.env.SMTP_FROM) return reply.code(503).send({ error: 'email_unavailable' });
     const parsed = z.object({
       extras:extrasSchema.optional(),
+      personalization:personalizationSchema,
       variant_size: z.string().min(1).max(60).optional(),
       item_id: z.string().min(1), buyer_name: z.string().trim().min(2).max(160),
       buyer_email: z.string().trim().email().max(320), buyer_phone: z.string().trim().min(6).max(50),

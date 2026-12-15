@@ -120,6 +120,7 @@ export default function Basket() {
                       <img className="w-16 h-16 object-cover rounded" alt="" src={i.images?.[0]} />
                       <Link className="flex-1" to={productPath(i)}>
                         {i.title} {i.size}
+                        {i.workshop?.personalization && <small className="block">Personalizacja przy zamówieniu</small>}
                       </Link>
                       <strong>{formatGrosz(i.price * 100)}</strong>
                     </>

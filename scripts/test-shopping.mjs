@@ -161,11 +161,61 @@ try {
   for (const item of [first, second])
     assert.equal((await prisma.item.findUnique({ where: { id: item.id } })).quantity, 1);
   const single = await product('Osobna paczka', maker, 1);
+  const pet = await product('Zawieszka do obroży');
+  const rule = { required: true, prompt: 'Imię na zawieszce', limit: 12 };
+  const details = { ...pet.workshop, repeat:false, care:'', packing:'', personalization:rule };
+  const updatePet = workshop => call('/api/entities/Item/' + pet.id, s,
+    { workshop, subcategory:'handmade_home_pets' }, 'PATCH');
+  assert.equal((await updatePet({...details, personalization:{...rule,limit:501}})).statusCode,400);
+  const updated = await updatePet(details);
+  assert.equal(updated.statusCode,200,updated.body);
+  assert.deepEqual(updated.json().workshop.personalization,rule);
+  const path = '/dom-i-dekoracje/zwierzeta/';
+  const category = await app.inject({url:path,headers:{host:'dzikitarg.pl'}});
+  assert.equal(category.statusCode,200);
+  assert.match(category.body,/Zawieszka do obroży/);
+  const note = 'Łatka\n♡';
+  const gift = { ...payload, checkout_key:randomUUID(), personalization:'Dla Oli',
+    extras:[{id:pet.id,personalization:note}] };
+  assert.equal((await buy(gift)).statusCode,409);
+  const optional = {...details,personalization:{...rule,required:false,prompt:'Dedykacja'}};
+  assert.equal((await call('/api/entities/Item/'+first.id,s,{workshop:optional},'PATCH')).statusCode,200);
+  for(const value of [undefined, '   ', '1234567890123']) {
+    const bad=await buy({...gift,extras:[{id:pet.id,personalization:value}]});
+    assert.equal(bad.statusCode,409);
+    assert.equal(bad.json().message ?? bad.json().error,'personalization_changed');
+  }
+  const made = await buy(gift);
+  assert.equal(made.statusCode,201,made.body);
+  assert.equal(made.json().basket[1].personalization,note);
+  assert.equal((await buy({...gift,personalization:'Zmiana'})).statusCode,409);
+  assert.equal((await buy({...gift,extras:[{id:pet.id,personalization:'Zmiana'}]})).statusCode,409);
+  assert.equal((await buy(gift)).json().id,made.json().id);
+  for(const viewer of [s,b]){
+    const [saved]=await get('Order',viewer,{id:made.json().id});
+    assert.equal(saved.basket[0].personalization,'Dla Oli');
+    assert.equal(saved.basket[1].prompt,rule.prompt);
+  }
+  for(const viewer of [{},await session(other)]) {
+    assert(!JSON.stringify(await get('Order',viewer,{id:made.json().id})).includes('Dla Oli'));
+  }
+  assert(!JSON.stringify(await get('Item',{}, {id:first.id})).includes('Dla Oli'));
+  assert.equal((await call('/api/entities/Order/'+made.json().id,s,{status:'cancelled'},'PATCH')).statusCode,200);
+  await prisma.item.update({where:{id:pet.id},data:{quantity:2}});
+  const direct = {...payload,checkout_key:randomUUID(),item_id:pet.id,quantity:2,extras:[],total_grosz:12698};
+  assert.equal((await buy(direct)).statusCode,409);
+  const two = await buy({...direct,personalization:note});
+  assert.equal(two.statusCode,201,two.body);
+  assert.equal(two.json().basket[0].quantity,2);
+  assert.equal(two.json().parcels,2);
+  assert.equal((await call('/api/entities/Order/'+two.json().id,s,{status:'cancelled'},'PATCH')).statusCode,200);
+  assert.equal((await prisma.item.findUnique({where:{id:pet.id}})).quantity,2);
   const guest = {
     ...payload,
     extras: [{ id: single.id }],
     buyer_email: 'guest@example.invalid',
     buyer_name: 'Gość testowy',
+    personalization: 'Dla Ewy',
     buyer_phone: '500000000',
     terms_accepted: true,
     checkout_key: randomUUID(),
@@ -174,6 +224,8 @@ try {
   const gr = await call('/api/orders/guest', b, guest);
   assert.equal(gr.statusCode, 201, gr.body);
   assert.equal(gr.json().parcels, 2);
+  assert.equal(gr.json().basket[0].personalization,'Dla Ewy');
+  console.log('Passed: personalizacja, prywatność zamówień i Zwierzęta');
   console.log(
     'Passed: search, gifts, batch, private profiles, follows, favorites, opt-in, metrics, cart, totals, separate parcels, guest, replay, reminders, cancellation.',
   );

@@ -139,6 +139,10 @@ export const listingCategories = [
         "label": "Dekoracje stojące i wiszące"
       },
       {
+        "id": "handmade_home_pets",
+        "label": "Zwierzęta"
+      },
+      {
         "id": "handmade_home_other",
         "label": "Pozostałe"
       }
