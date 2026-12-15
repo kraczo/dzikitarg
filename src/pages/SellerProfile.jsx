@@ -69,7 +69,7 @@ export default function SellerProfile({studio, previewPortfolio}) {
     queryKey: ['followersCount', sellerEmail],
     queryFn: async () => {
       const res = await base44.entities.UserFollow.filter({ followed_email: sellerEmail });
-      return res.length;
+      return res[0]?.count || 0;
     },
     enabled: !!sellerEmail
   });

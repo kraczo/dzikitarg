@@ -2,7 +2,9 @@ import { OrderFlowError } from './orderError.js';
 import type { Prisma } from '@prisma/client';
 
 export const tariffVersion = '2027-01-01';
-export const feesApply = (at = new Date()) => at.getTime() >= Date.parse('2027-01-01T00:00:00+01:00');
+export const tariffDue = (at = new Date()) => at.getTime() >= Date.parse('2027-01-01T00:00:00+01:00');
+export const stripeConfigured = () => Boolean(process.env.STRIPE_SECRET_KEY?.trim() && process.env.STRIPE_WEBHOOK_SECRET?.trim());
+export const feesApply = (at = new Date()) => tariffDue(at) && stripeConfigured() && process.env.MARKETPLACE_FEES_READY==='true';
 export const listingLimit = 20;
 export const proBps = 600;
 export const platformFee = (goodsGrosz: number, bps: number) => Math.round((goodsGrosz * bps) / 10000);

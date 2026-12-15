@@ -112,6 +112,7 @@ const actions = z.union([
   z.object({ payment: confirmationDetails }).strict(),
   z.object({ status: z.literal('confirmed'), shipping_cost: shippingPrice, payment: confirmationDetails.optional() }).strict(),
   z.object({ payment_status: z.literal('paid') }).strict(),
+  z.object({ remind:z.literal(true) }).strict(),
   z.object({ resend_payment_email: z.literal(true) }).strict(),
   z.object({ status: z.literal('shipped'), tracking_numbers: z.array(z.string().trim().regex(inpostNumber)).min(1).max(100) }).strict(),
   z.object({ status: z.enum(['cancelled', 'shipped', 'delivered']).optional(), tracking_number: z.string().max(80).nullable().optional() }).strict()
@@ -128,6 +129,24 @@ export async function updateOrder(id: string, actor: { id: string; role: string 
   if (row.item.sellerId !== actor.id && actor.role !== 'ADMIN') throw new OrderFlowError(403, 'forbidden');
 
   if (row.paymentMethod === 'stripe' && row.paymentStatus === 'PENDING') throw conflict();
+  if ('remind' in action) {
+    const now=new Date();
+    const cutoff=new Date(+now-86400000);
+    if (!row.paymentInstructionsCiphertext || row.paymentMethod==='arrange' || row.createdAt>cutoff) throw conflict();
+    const text='Zamówienie '+orderNumber(row)+' na '+money(row.totalAmount)+' oczekuje na potwierdzenie wpłaty. Jeśli płatność została już wykonana, nie ponawiaj przelewu. W razie pytań skontaktuj się ze sprzedawcą.';
+    await prisma.$transaction(async tx=>{
+      const claim=await tx.order.updateMany({where:{id:row.id,status:'CONFIRMED',paymentStatus:'PENDING',
+        OR:[{reminderAt:null},{reminderAt:{lte:cutoff}}]},data:{reminderAt:now}});
+      if (!claim.count) throw conflict();
+      if(row.buyerId) await tx.message.create({data:{itemId:row.itemId,senderId:row.item.sellerId,receiverId:row.buyerId,message:text}});
+      else if(!row.guestEmail || !row.paymentEmailSentAt) throw conflict();
+    });
+    if(!row.buyerId && row.guestEmail) {
+      try { await sendMail(row.guestEmail,'Przypomnienie o zamówieniu — Dziki Targ',text); }
+      catch { await prisma.order.updateMany({where:{id:row.id,reminderAt:now},data:{reminderAt:row.reminderAt}}); throw new OrderFlowError(503,'email_unavailable'); }
+    }
+    return {...row,reminderAt:now};
+  }
   if ('resend_payment_email' in action) {
     if (row.status !== 'CONFIRMED' || row.paymentStatus !== 'PENDING' || !row.guestEmail || !row.paymentInstructionsCiphertext) throw conflict();
     return deliverGuestInstructions(row, log);

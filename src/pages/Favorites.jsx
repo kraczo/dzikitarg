@@ -42,7 +42,7 @@ export default function Favorites() {
     staleTime: 60_000,
   });
 
-  const favoritesCountMap = allFavorites.reduce((acc, f) => { acc[f.item_id] = (acc[f.item_id] || 0) + 1; return acc; }, {});
+  const favoritesCountMap = allFavorites.reduce((acc, f) => { acc[f.item_id] = (acc[f.item_id] || 0) + (f.count ?? 1); return acc; }, {});
 
   const { data: auctions = [] } = useQuery({
     queryKey: ['auctions'],

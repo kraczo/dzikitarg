@@ -10,6 +10,8 @@ Po pierwszych 20 bezpłatnych publikacjach w miesiącu pojedyncza publikacja kos
 
 ## Stripe i baza
 
+Dopiero po testach karty, BLIK, wypłaty i webhooków oraz potwierdzeniu terminu opłat ustaw `MARKETPLACE_FEES_READY=true`. Bez tego przełącznika lub przy braku kluczy okres bezpłatny jest automatycznie przedłużony. Wyłączenie przełącznika zatrzymuje nowe opłaty, ale nie unieważnia istniejących sesji Stripe.
+
 1. Zastosuj migrację `202612110001_marketplace_fees` zgodnie z procedurą repozytorium i wygeneruj odpowiadający jej klient Prisma. Wdróż razem API i frontend.
 2. Ustaw `STRIPE_SECRET_KEY` i `STRIPE_WEBHOOK_SECRET` dla tego samego środowiska. W Stripe skonfiguruj Connect Express w Polsce, płatności kartą i BLIK w PLN oraz wypłaty. Sprzedawca rozpoczyna onboarding z Cennika i potwierdza plan po powrocie. Konto platformy oraz konto sprzedawcy muszą obsługiwać wybrane metody. Sprawdź również wysyłkę potwierdzeń przez SMTP.
 3. Endpoint konta **platformy** to `/api/payments/webhook`. Zasubskrybuj `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` i `checkout.session.expired`. W trybie testowym sprawdź kartę, BLIK, porzucenie kasy, dostawę e-maili i wypłatę należności na konto testowe sprzedawcy.

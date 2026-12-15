@@ -40,7 +40,7 @@ export function registerWorkshopRoutes(app: FastifyInstance) {
     const followerId = await account(req);
     const rows = await prisma.item.findMany({ where:{status:'AVAILABLE',seller:{followers:{some:{followerId}}}},
       include:{seller:true}, orderBy:[{createdAt:'desc'},{id:'desc'}] });
-    return rows.map(serializeItem);
+    const viewer=await currentUser(req); return rows.map(row=>serializeItem(row,viewer));
   });
   app.get('/api/workshop/saved', async req => {
     const rows = await prisma.favorite.findMany({where:{userId:await account(req),item:{status:{not:'ARCHIVED'}}},

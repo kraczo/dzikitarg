@@ -74,7 +74,7 @@ export default function SearchPage() {
 
   const favoriteItemIds = favorites.map(f => f.item_id);
   const favoritesCountMap = useMemo(() =>
-    allFavorites.reduce((acc, f) => { acc[f.item_id] = (acc[f.item_id] || 0) + 1; return acc; }, {}),
+    allFavorites.reduce((acc, f) => { acc[f.item_id] = (acc[f.item_id] || 0) + (f.count ?? 1); return acc; }, {}),
     [allFavorites]
   );
 

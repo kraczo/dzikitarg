@@ -62,7 +62,7 @@ export default function Polecane() {
 
   const favoritesCountMap = useMemo(() =>
     allFavorites.reduce((acc, f) => {
-      acc[f.item_id] = (acc[f.item_id] || 0) + 1;
+      acc[f.item_id] = (acc[f.item_id] || 0) + (f.count ?? 1);
       return acc;
     }, {}),
     [allFavorites]

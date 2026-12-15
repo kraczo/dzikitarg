@@ -47,6 +47,7 @@ export default function Pricing() {
   return (
     <main className="max-w-3xl mx-auto px-6 py-10 space-y-6">
       <h1 className="text-3xl font-bold">Cennik Dzikiego Targu</h1>
+      {options?.freeExtension && <p role="status" className="my-4 border p-4">Okres bezpłatny przedłużony. Publikacja ofert, portfolio i wyróżnienia są aktualnie bezpłatne. Nie pobieramy prowizji.</p>}
       <p>
         Do 31 grudnia 2026 r. wszystkie usługi portalu są bezpłatne. Kupujący płaci sprzedawcy za produkt i
         wybraną dostawę.

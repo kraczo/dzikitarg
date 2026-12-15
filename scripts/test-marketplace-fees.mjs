@@ -9,6 +9,7 @@ const url = new URL(process.env.DATABASE_URL);
 assert(['localhost', '127.0.0.1'].includes(url.hostname) && url.pathname === '/fee_verification');
 Object.assign(process.env, {
   NODE_ENV: 'test',
+  MARKETPLACE_FEES_READY: 'true',
   STRIPE_SECRET_KEY: 'sk_test_mock',
   STRIPE_WEBHOOK_SECRET: 'whsec_mock',
   SMTP_HOST: 'test.invalid',
@@ -58,6 +59,12 @@ async function event(session, type = 'checkout.session.completed') {
   assert.equal(response.statusCode, 200, response.body);
 }
 try {
+  process.env.MARKETPLACE_FEES_READY='false';
+  assert(!feesApply(new Date(start)));
+  process.env.MARKETPLACE_FEES_READY='true';
+  delete process.env.STRIPE_WEBHOOK_SECRET;
+  assert(!feesApply(new Date(start)));
+  process.env.STRIPE_WEBHOOK_SECRET='whsec_mock';
   assert(!feesApply(new Date(start - 1)) && feesApply(new Date(start)));
   assert.equal(platformFee(9999, 600), 600);
   mock.timers.enable({ apis: ['Date'], now: start - 1 });

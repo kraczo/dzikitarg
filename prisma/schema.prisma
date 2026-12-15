@@ -89,6 +89,8 @@ enum MfaType {
 }
 
 model User {
+  invitedBy String? @map("invited_by")
+  watchSettings Json? @map("watch_settings")
   stripeAccountId String? @unique @map("stripe_account_id")
   stripeReady Boolean @default(false) @map("stripe_ready")
   proEnabled Boolean @default(false) @map("pro_enabled")
@@ -390,7 +392,20 @@ model Message {
   @@map("messages")
 }
 
+model StudioMetric {
+  day DateTime @db.Date
+  sellerId String @map("seller_id")
+  itemId String @map("item_id")
+  kind String
+  hits Int @default(1)
+  @@id([sellerId, day, itemId, kind])
+  @@map("studio_metrics")
+}
+
 model Order {
+  reminderAt DateTime? @map("reminder_at")
+  basket Json?
+
   stripeSessionId String? @unique @map("stripe_session_id")
   stripeUrl String? @map("stripe_url")
   platformFeeGrosz Int @default(0) @map("platform_fee_grosz")

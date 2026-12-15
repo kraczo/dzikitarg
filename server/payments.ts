@@ -6,16 +6,17 @@ import type { FastifyInstance } from 'fastify';
 import { prisma } from './db.js';
 import { currentUser, sendMail } from './auth.js';
 import { serviceOrigin } from './siteBrand.js';
-import { feesApply, listingPrices, tariffVersion } from './tariff.js';
+import { stripeConfigured, tariffDue, feesApply, listingPrices, tariffVersion } from './tariff.js';
 import { registerSellerBilling, settleSale, stripeClient } from './stripeSales.js';
 
 export async function registerPaymentRoutes(app: FastifyInstance) {
   registerSellerBilling(app);
   app.get('/api/payments/config', async () => {
-    const enabled = Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET);
+    const enabled = stripeConfigured();
     const paid = feesApply();
     return {
       enabled,
+      freeExtension: tariffDue() && !paid,
       promotion: !paid || enabled,
       promotionPricePln: paid ? 27 : 0,
       portfolioFeeWaived: !paid,

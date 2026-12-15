@@ -57,28 +57,36 @@ export function saleStage(item: { status: string; orders?: { status: string; pay
   return item.orders.every(order => order.paymentStatus === 'PAID') ? 'paid' : null;
 }
 
-export function serializeItem(row: any) {
-  return { id: publicId(row), created_date: date(row.createdAt), updated_date: date(row.updatedAt), sale_stage: saleStage(row), shipping_size: effectiveSize(row.workshop?.shipping_size, row.seller?.shippingSize), available_payment_methods: availablePaymentMethods(row.seller ?? {}, row.commissionBps), workshop: row.workshop, created_by: row.seller?.email, title: row.title, description: row.description, size_variants: row.sizeVariants ?? [], price: num(row.price), category: row.category, subcategory: row.subcategory, tags: row.tags, era: row.era, style: row.style, condition: row.condition, status: lower(row.status), images: row.images, negotiable: row.negotiable, type: lower(row.type), promoted: row.promoted || Boolean(row.promotedUntil && row.promotedUntil > new Date()), featured: row.featured, city: row.city, province: row.province, lat: num(row.lat), lng: num(row.lng), ai_used: row.aiUsed, quantity: row.quantity };
+// Older clients join records by *_email. For private profiles use a stable,
+ // non-deliverable public reference, including on related records and writes.
+type Viewer = { id:string; role:string } | null;
+function reference(person:any, viewer:Viewer) {
+  if (!person) return undefined;
+  if (viewer?.id===person.id || viewer?.role==='ADMIN' || person.showEmail) return person.email;
+  return 'u_' + publicId(person);
+}
+export function serializeItem(row: any, viewer:Viewer=null) {
+  return { id: publicId(row), created_date: date(row.createdAt), updated_date: date(row.updatedAt), sale_stage: saleStage(row), shipping_size: effectiveSize(row.workshop?.shipping_size, row.seller?.shippingSize), available_payment_methods: availablePaymentMethods(row.seller ?? {}, row.commissionBps), workshop: row.workshop, seller_id: row.seller && publicId(row.seller), created_by: reference(row.seller,viewer), title: row.title, description: row.description, size_variants: row.sizeVariants ?? [], price: num(row.price), category: row.category, subcategory: row.subcategory, tags: row.tags, era: row.era, style: row.style, condition: row.condition, status: lower(row.status), images: row.images, negotiable: row.negotiable, type: lower(row.type), promoted: row.promoted || Boolean(row.promotedUntil && row.promotedUntil > new Date()), featured: row.featured, city: row.city, province: row.province, lat: num(row.lat), lng: num(row.lng), ai_used: row.aiUsed, quantity: row.quantity };
 }
 
-function serialize(name: EntityName, row: any): Record<string, any> {
+function serialize(name: EntityName, row: any, viewer:Viewer=null): Record<string, any> {
   const base = { id: publicId(row), created_date: date(row.createdAt), updated_date: date(row.updatedAt) };
   switch (name) {
-    case 'User': return { ...base, has_public_studio: hasStudioContent(row.portfolio), email: row.email, full_name: row.fullName, role: lower(row.role), status: lower(row.status), phone: row.phone, bio: row.bio, avatar_url: row.avatarUrl, address: row.address, city: row.city, province: row.province, postal_code: row.postalCode, notifications_enabled: row.notificationsEnabled, newsletter_enabled: row.newsletterEnabled, show_phone: row.showPhone, show_email: row.showEmail, portfolio_active: row.portfolioActive, user_type: row.userType, terms_accepted: row.termsAccepted, onboarding_done: row.onboardingDone };
-    case 'Item': return serializeItem(row);
-    case 'Auction': return { ...base, item_id: publicId(row.item), starting_price: num(row.startingPrice), current_bid: num(row.currentBid), bid_increment: num(row.bidIncrement), end_time: date(row.endTime), status: lower(row.status), winner_email: row.winner?.email ?? null, bid_count: row.bidCount, description: row.description };
-    case 'Bid': return { ...base, auction_id: row.auction ? publicId(row.auction) : null, live_auction_id: row.liveAuction ? publicId(row.liveAuction) : row.liveAuctionId, item_id: row.item ? publicId(row.item) : null, bidder_email: row.bidder?.email, amount: num(row.amount), type: lower(row.type), description: row.description };
+    case 'User': return { ...base, has_public_studio: hasStudioContent(row.portfolio), email: reference(row,viewer), full_name: row.fullName, role: lower(row.role), status: lower(row.status), phone: row.phone, bio: row.bio, avatar_url: row.avatarUrl, address: row.address, city: row.city, province: row.province, postal_code: row.postalCode, notifications_enabled: row.notificationsEnabled, newsletter_enabled: row.newsletterEnabled, show_phone: row.showPhone, show_email: row.showEmail, portfolio_active: row.portfolioActive, user_type: row.userType, terms_accepted: row.termsAccepted, onboarding_done: row.onboardingDone };
+    case 'Item': return serializeItem(row,viewer);
+    case 'Auction': return { ...base, item_id: publicId(row.item), starting_price: num(row.startingPrice), current_bid: num(row.currentBid), bid_increment: num(row.bidIncrement), end_time: date(row.endTime), status: lower(row.status), winner_email: reference(row.winner,viewer) ?? null, bid_count: row.bidCount, description: row.description };
+    case 'Bid': return { ...base, auction_id: row.auction ? publicId(row.auction) : null, live_auction_id: row.liveAuction ? publicId(row.liveAuction) : row.liveAuctionId, item_id: row.item ? publicId(row.item) : null, bidder_email: reference(row.bidder,viewer), amount: num(row.amount), type: lower(row.type), description: row.description };
     case 'LiveAuction': return { ...base, title: row.title, description: row.description, thumbnail: row.thumbnail, scheduled_time: date(row.scheduledTime), status: lower(row.status), stream_url: row.streamUrl, viewer_count: row.viewerCount, current_item_id: row.currentItem?.legacyId ?? row.currentItemId, items: row.itemIds };
-    case 'ChatMessage': return { ...base, live_auction_id: publicId(row.liveAuction), sender_name: row.senderName, sender_email: row.sender?.email ?? row.senderEmail, message: row.message, type: lower(row.type) };
-    case 'Message': return { ...base, item_id: publicId(row.item), sender_email: row.sender?.email, receiver_email: row.receiver?.email, message: row.message, image_url: row.imageUrl, file_url: row.fileUrl, file_name: row.fileName, proposed_price: num(row.proposedPrice), type: lower(row.type), read: Boolean(row.readAt) };
-    case 'Order': return { ...base, checkout_url: row.stripeUrl, platform_fee_grosz: row.platformFeeGrosz, variant_size: row.variantSize, variant_unit_price: num(row.variantUnitPrice), shipping_size: row.shippingSize, payment_email_pending: Boolean(row.guestEmail && row.paymentInstructionsCiphertext && !row.paymentEmailSentAt && row.paymentStatus === 'PENDING' && row.status === 'CONFIRMED'), item_id: publicId(row.item), buyer_email: row.buyer?.email ?? row.guestEmail, guest: !row.buyerId, seller_email: row.item?.seller?.email, buyer_name: row.buyerName, buyer_phone: row.buyerPhone, quantity: row.quantity, amount: num(row.amount), shipping_cost: num(row.shippingCost), total_amount: num(row.totalAmount), payment_method: row.paymentMethod, payment_status: lower(row.paymentStatus), status: lower(row.status), shipping_method: lower(row.shippingMethod), shipping_address: row.shippingAddress, shipping_city: row.shippingCity, shipping_postal: row.shippingPostal, paczkomat_id: row.paczkomatId, pickup_point_address: row.pickupPointAddress, tracking_number: row.trackingNumber, tracking_links: trackingLinks(row), tracking_email_pending: Boolean(row.trackingEmailDueAt), payment_confirmed_at: date(row.paymentConfirmedAt), notes: row.notes };
-    case 'Portfolio': return { ...base, artist_email: row.artist?.email, bio: row.bio, images: row.images, instagram: row.instagram, website: row.website, styles: row.styles, theme: row.theme, palette: row.palette };
+    case 'ChatMessage': return { ...base, live_auction_id: publicId(row.liveAuction), sender_name: row.senderName, sender_email: reference(row.sender,viewer), message: row.message, type: lower(row.type) };
+    case 'Message': return { ...base, item_id: publicId(row.item), sender_email: reference(row.sender,viewer), receiver_email: reference(row.receiver,viewer), message: row.message, image_url: row.imageUrl, file_url: row.fileUrl, file_name: row.fileName, proposed_price: num(row.proposedPrice), type: lower(row.type), read: Boolean(row.readAt) };
+    case 'Order': return { ...base, basket:row.basket, reminder_at:date(row.reminderAt), checkout_url: row.stripeUrl, platform_fee_grosz: row.platformFeeGrosz, variant_size: row.variantSize, variant_unit_price: num(row.variantUnitPrice), shipping_size: row.shippingSize, payment_email_pending: Boolean(row.guestEmail && row.paymentInstructionsCiphertext && !row.paymentEmailSentAt && row.paymentStatus === 'PENDING' && row.status === 'CONFIRMED'), item_id: publicId(row.item), buyer_email: row.buyer?.email ?? row.guestEmail, guest: !row.buyerId, seller_email: row.item?.seller?.email, buyer_name: row.buyerName, buyer_phone: row.buyerPhone, quantity: row.quantity, amount: num(row.amount), shipping_cost: num(row.shippingCost), total_amount: num(row.totalAmount), payment_method: row.paymentMethod, payment_status: lower(row.paymentStatus), status: lower(row.status), shipping_method: lower(row.shippingMethod), shipping_address: row.shippingAddress, shipping_city: row.shippingCity, shipping_postal: row.shippingPostal, paczkomat_id: row.paczkomatId, pickup_point_address: row.pickupPointAddress, tracking_number: row.trackingNumber, tracking_links: trackingLinks(row), tracking_email_pending: Boolean(row.trackingEmailDueAt), payment_confirmed_at: date(row.paymentConfirmedAt), notes: row.notes };
+    case 'Portfolio': return { ...base, artist_email: reference(row.artist,viewer), bio: row.bio, images: row.images, instagram: row.instagram, website: row.website, styles: row.styles, theme: row.theme, palette: row.palette };
     case 'PromoCode': return { ...base, code: row.code, description: row.description, active: row.active, uses_left: row.usesLeft, total_uses: row.totalUses };
     case 'PromotePayment': return { ...base, item_id: row.item ? publicId(row.item) : null, user_email: row.user?.email, item_title: row.itemTitle, stripe_session_id: row.stripeSessionId, amount: num(row.amount), type: lower(row.type), status: lower(row.status) };
     case 'SiteBanner': return { ...base, name: row.name, image_url: row.imageUrl, link_url: row.linkUrl, position: row.position, active: row.active, sort_order: row.sortOrder, description: row.description };
     case 'Favorite': return { ...base, user_email: row.user?.email, item_id: publicId(row.item) };
-    case 'UserFollow': return { ...base, follower_email: row.follower?.email, followed_email: row.followed?.email };
-    case 'UserReview': return { ...base, order_id: row.order ? publicId(row.order) : null, seller_email: row.seller?.email, buyer_email: row.buyer?.email, reviewer_email: row.reviewer?.email, role: row.role, rating: row.rating, comment: row.comment };
+    case 'UserFollow': return { ...base, follower_email: row.follower?.email, followed_email: reference(row.followed,viewer) };
+    case 'UserReview': return { ...base, order_id: row.order ? publicId(row.order) : null, seller_email: reference(row.seller,viewer), buyer_email: row.buyer?.email, reviewer_email: reference(row.reviewer,viewer), role: row.role, rating: row.rating, comment: row.comment };
   }
 }
 
@@ -129,7 +137,11 @@ const requireAdmin = (user: any) => { if (user.role !== 'ADMIN') throw Object.as
 async function byPublicId(delegate: any, id: string, include?: any) {
   return delegate.findFirst({ where: { OR: [{ id }, { legacyId: id }] }, ...(include ? { include } : {}) });
 }
-async function userByEmail(email?: string) { return email ? prisma.user.findUnique({ where: { email: email.toLowerCase() } }) : null; }
+async function userByEmail(email?: string) {
+  if (!email || typeof email !== 'string') return null;
+  if (email.startsWith('u_') && !email.includes('@')) return byPublicId(prisma.user,email.slice(2));
+  return prisma.user.findFirst({where:{email:email.toLowerCase(),showEmail:true}});
+}
 
 async function placeOrder(input: any, buyer: any | null, request: FastifyRequest, guestEmail?: string) {
   const key = z.string().uuid().safeParse(input.checkout_key);
@@ -325,10 +337,11 @@ export async function registerEntityRoutes(app: FastifyInstance) {
     const ids = candidates.filter(item => matchesListingCategory(item, id)).map(item => item.id);
     const items = await prisma.item.findMany({
       where: { ...available, id: { in: ids } },
-      include: { seller: { select: { email: true, shippingSize: true, proEnabled:true, bankAccountCiphertext: true, blikNumberCiphertext: true } } },
+      include: { seller: { select: { id:true, legacyId:true, showEmail:true, email: true, shippingSize: true, proEnabled:true, bankAccountCiphertext: true, blikNumberCiphertext: true } } },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     });
-    return items.map(serializeItem);
+    const viewer=await currentUser(request);
+    return reply.header("Cache-Control","private, no-store").send(items.map(item=>serializeItem(item,viewer)));
   });
   app.get<{Params:{id:string}}>('/api/studios/:id/trust',async(request,reply)=>{
     const id=request.params.id;
@@ -341,16 +354,34 @@ export async function registerEntityRoutes(app: FastifyInstance) {
     const query = z.object({ filter: z.string().optional(), sort: z.string().optional(), offset: z.coerce.number().int().min(0).default(0), limit: z.coerce.number().int().min(1).max(1000).default(100) }).parse(request.query);
     const user = await currentUser(request);
     if (query.offset && user?.role !== 'ADMIN') return reply.code(403).send({error:'forbidden'});
+    reply.header('Cache-Control','private, no-store');
+    const filters = query.filter ? z.record(z.any()).parse(JSON.parse(query.filter)) : {};
+    if (name==='Favorite' || name==='UserFollow') {
+      const field = name==='Favorite'?'user_email':'follower_email';
+      if (field in filters) {
+        if (!user || filters[field]!==user.email) return [];
+        const mine = name==='Favorite'
+          ? await prisma.favorite.findMany({where:{userId:user.id},include:{item:true,user:true}})
+          : await prisma.userFollow.findMany({where:{followerId:user.id},include:{follower:true,followed:true}});
+        return sortRows(mine.map(row=>serialize(name,row,user)).filter(r=>matches(r,filters)),query.sort).slice(0,query.limit);
+      }
+      const totals = name==='Favorite'
+        ? (await prisma.item.findMany({select:{id:true,legacyId:true,_count:{select:{favorites:true}}}}))
+          .map(i=>({item_id:publicId(i),count:i._count.favorites}))
+        : (await prisma.user.findMany({where:{status:'ACTIVE'},select:{id:true,legacyId:true,showEmail:true,email:true,_count:{select:{followers:true}}}}))
+          .map(u=>({followed_email:reference(u,user),count:u._count.followers}));
+      return totals.filter(r=>r.count && matches(r,filters)).slice(0,query.limit);
+    }
     if(name==='UserReview'){
       const filter=query.filter?z.record(z.any()).parse(JSON.parse(query.filter)):{};
       const own=!!user && filter.reviewer_email===user.email;
       const reviews=await prisma.userReview.findMany({where:own?{reviewerId:user!.id}:{role:'buyer_reviews_seller',seller:{status:'ACTIVE'}},
-        select:{...publicReviewSelect,seller:{select:{email:true}}},orderBy:{createdAt:'desc'}});
-      const data=reviews.map(r=>({...displayReview(r),role:r.role,seller_email:r.seller?.email,
+        select:{...publicReviewSelect,seller:{select:{id:true,legacyId:true,showEmail:true,email:true}}},orderBy:{createdAt:'desc'}});
+      const data=reviews.map(r=>({...displayReview(r),role:r.role,seller_email:reference(r.seller,user),
         ...(own?{reviewer_email:user!.email,order_id:r.order?publicId(r.order):null}:{})}));
       return data.filter(r=>matches(r,filter)).slice(query.offset,query.offset+query.limit);
     }
-    let rows = (await findPublic(name)).map(row => serialize(name, row));
+    let rows = (await findPublic(name)).map(row => serialize(name, row,user));
     if (name === 'Item' && user?.role === 'ADMIN') {
       const sales = await prisma.order.groupBy({by:['itemId'],where:{paymentStatus:'PAID',status:{not:'CANCELLED'}},_max:{createdAt:true,paymentConfirmedAt:true},_count:{_all:true}});
       const items = await prisma.item.findMany({select:{id:true,legacyId:true}});
@@ -367,7 +398,7 @@ export async function registerEntityRoutes(app: FastifyInstance) {
     }
     if (name === 'User' && user?.role !== 'ADMIN') rows = rows.map(row => row.email === user?.email ? row : ({ id: row.id, has_public_studio: row.has_public_studio, created_date: row.created_date, email: row.email, full_name: row.full_name, role: row.role, avatar_url: row.avatar_url, bio: row.bio, city: row.city, province: row.province, portfolio_active: row.portfolio_active, user_type: row.user_type, show_phone: row.show_phone, show_email: row.show_email, ...(row.show_phone ? { phone: row.phone } : {}) }));
     if (name === 'Message') rows = user ? rows.filter(row => row.sender_email === user.email || row.receiver_email === user.email) : [];
-    if (name === 'Order') rows = user ? rows.filter(row => row.buyer_email === user.email || row.seller_email === user.email || user.role === 'ADMIN') : [];
+    if (name === 'Order') rows = user ? rows.filter(row => (!row.guest && row.buyer_email === user.email) || row.seller_email === user.email || user.role === 'ADMIN') : [];
     if (name === 'PromotePayment' && user?.role !== 'ADMIN') rows = rows.filter(row => row.user_email === user?.email);
     const filter = query.filter ? z.record(z.any()).parse(JSON.parse(query.filter)) : {};
     return sortRows(rows.filter(row => matches(row, filter)), query.sort).slice(query.offset, query.offset + query.limit);
@@ -375,11 +406,11 @@ export async function registerEntityRoutes(app: FastifyInstance) {
   app.post('/api/entities/:entity', { onRequest: app.csrfProtection }, async (request, reply) => {
     const name = entityName.parse((request.params as any).entity);
     const row = await createEntity(name, z.record(z.any()).parse(request.body), request);
-    return reply.code(201).send(name === 'Order' ? row : serialize(name, row));
+    return reply.code(201).send(name === 'Order' ? row : serialize(name, row,await currentUser(request)));
   });
   app.patch('/api/entities/:entity/:id', { onRequest: app.csrfProtection }, async (request) => {
     const name = entityName.parse((request.params as any).entity); const id = z.string().min(1).parse((request.params as any).id);
-    return serialize(name, await updateEntity(name, id, z.record(z.any()).parse(request.body), request));
+    return serialize(name, await updateEntity(name, id, z.record(z.any()).parse(request.body), request),await currentUser(request));
   });
   app.delete('/api/entities/:entity/:id', { onRequest: app.csrfProtection }, async (request, reply) => {
     const name = entityName.parse((request.params as any).entity); const id = z.string().min(1).parse((request.params as any).id);

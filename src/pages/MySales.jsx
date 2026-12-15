@@ -249,7 +249,9 @@ export default function MySales() {
     },
     enabled: !!user,
   });
-  const visibleOrders = activeTab === 'ready' ? readyToShip : allSellerOrders;
+  const unpaid=allSellerOrders.filter(o=>o.status==='confirmed' && o.payment_status==='pending')
+    .sort((a,b)=>a.created_date.localeCompare(b.created_date));
+  const visibleOrders = activeTab==='unpaid' ? unpaid : activeTab === 'ready' ? readyToShip : allSellerOrders;
 
   const { data: mySellerReviews = [] } = useQuery({
     queryKey: ['mySellerReviews', user?.email],
@@ -274,6 +276,7 @@ export default function MySales() {
         <PaymentDetailsNotice user={user} listings={myListings} />
         {/* Tabs */}
         <div className="flex flex-wrap gap-2 mb-4">
+          <button onClick={()=>setActiveTab('unpaid')} aria-pressed={activeTab==='unpaid'} className="rounded-lg px-4 py-2 text-sm aria-pressed:bg-[#5a6650]">Bez wpłaty ({unpaid.length})</button>
           <button onClick={() => setActiveTab('ready')} aria-pressed={activeTab === 'ready'}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium ${activeTab === 'ready' ? 'bg-[#5a6650] text-white' : 'bg-[#2d2a26] text-[#c4bcb3]'}`}>
             <Package className="w-4 h-4" /> Do wysłania ({readyToShip.length})
@@ -331,7 +334,7 @@ export default function MySales() {
                 item={getItem(order.item_id)}
                 seller={user}
                 onConfirm={(order, cost, payment) => changeOrder.mutate({ id: order.id, changes: { status: 'confirmed', shipping_cost: cost, payment } })}
-                onReject={order => changeOrder.mutate({ id: order.id, changes: { status: 'cancelled' } })}
+                onReject={order => {if(window.confirm('Odrzucić zamówienie i zwolnić rezerwację?'))changeOrder.mutate({ id: order.id, changes: { status: 'cancelled' } })}}
                 isLoading={changeOrder.isPending}
               />
             ))}
@@ -421,6 +424,12 @@ export default function MySales() {
                   {order.variant_size && <p>Rozmiar {order.variant_size} · {formatPrice(order.variant_unit_price)}/szt.</p>}
                   <p>Produkty {formatPrice(order.amount)} + dostawa {formatPrice(order.shipping_cost)} = <strong>{formatPrice(order.total_amount)}</strong></p>
                   {order.shipping_size && order.shipping_method !== 'pickup' && <p>Gabaryt InPost {order.shipping_size} · {order.quantity} szt.</p>}
+                  {order.status==='confirmed' && order.payment_status==='pending' && order.payment_method!=='stripe' && <div className="space-y-2 text-sm">
+                    {order.payment_method!=='arrange' && <p>Sprawdź rezerwację po 3 dniach od zamówienia · {new Date(Date.parse(order.created_date)+3*86400000).toLocaleDateString('pl-PL')}. Przed anulowaniem sprawdź wpływy na koncie.</p>}
+                    {order.reminder_at && <p role="status">Przypomnienie wysłano {new Date(order.reminder_at).toLocaleString('pl-PL')}</p>}
+                    {['blik','transfer'].includes(order.payment_method) && !order.payment_email_pending && Date.now()-Date.parse(order.reminder_at || order.created_date)>=86400000 &&
+                      <Button disabled={changeOrder.isPending} onClick={()=>{if(window.confirm('Wysłać kupującemu przypomnienie o wpłacie?'))changeOrder.mutate({id:order.id,changes:{remind:true}})}}>Przypomnij o wpłacie</Button>}
+                  </div>}
                   {order.status === 'confirmed' && order.payment_method === 'arrange' &&
                     <OrderPaymentDetails seller={user} busy={changeOrder.isPending} onSend={payment => changeOrder.mutate({id:order.id,changes:{payment}})}/>}
                   {order.payment_email_pending && <div role="status">
