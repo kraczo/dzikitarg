@@ -76,7 +76,7 @@ export function searchTest(query) {
   };
 }
 import { roundRobin } from '../../server/roundRobin';
-export const rotateStudios = (items) => roundRobin(items, (i) => i.seller_id || i.created_by || i.id);
+export const rotateStudios = (items, visit = 0) => roundRobin(items, (i) => i.seller_id || i.created_by_id || i.created_by || i.id, visit);
 export function shippingFrom(item) {
   const fee = tariffs[effectiveSize(item.shipping_size)];
   return fee.paczkomat ?? fee.courier;

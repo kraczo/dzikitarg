@@ -19,6 +19,7 @@ import { catalogCategory, collections, browseCollections, followedCollection, in
 import { isStorefrontCard, rememberCard } from '@/lib/rememberCard';
 import { resultLabel, storefrontCardId, storefrontProductSearch } from './offerNavigation';
 import { savedHomeView, homeReturnUrl, openFromHome, openResultsFromList } from './homeReturn';
+import { nextVisit } from './homeRotation';
 import './storefront.css';
 
 const featured = {
@@ -32,7 +33,7 @@ function cardStep(track) {
   return second ? second.getBoundingClientRect().left - first.getBoundingClientRect().left : 0;
 }
 
-function Rail({ collection, items, params, user }) {
+function Rail({ visit, collection, items, params, user }) {
   const track=useRef(null);
   const [paused,setPaused]=useState(false);
   const interaction=useRef({hover:false,focus:false,until:0});
@@ -77,7 +78,7 @@ function Rail({ collection, items, params, user }) {
 
     <div className="shelf-head"><div>{collection.label && <small>{collection.label}</small>}<h2><Link to={collectionUrl} onClick={openCollection}>{collection.name} <sup>↗</sup></Link></h2>{collection.intro && <p>{collection.intro}</p>}</div>
     {previews.length>1 && <div className="arrows">{automatic && <button aria-label={paused?'Wznów przewijanie Nowo dodane':'Wstrzymaj przewijanie Nowo dodane'} aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?'▶':'Ⅱ'}</button>}{[-1,1].map(step=><button key={step} aria-label={collection.name+(step<0?' – przewiń w lewo':' – przewiń w prawo')} onClick={()=>scroll(step)}>{step<0?<ArrowLeft/>:<ArrowRight/>}</button>)}</div>}</div>
-    <div ref={track} className="shelf-track" tabIndex={0} aria-label={collection.name}>{previews.map(item=><ListableTile key={item.id} item={item} user={user}><Link id={storefrontCardId(item.id,collection.id)} onClick={rememberCard} to={productPath(item)} state={{listingSearch:productSearch}}>
+    <div ref={track} className="shelf-track" tabIndex={0} aria-label={collection.name}>{previews.map(item=><ListableTile key={item.id} item={item} user={user}><Link id={storefrontCardId(item.id,collection.id)} onClick={rememberCard} to={productPath(item)} state={{listingSearch:productSearch, homeVisit:visit}}>
       <div className="shelf-image">{item.images?.[0] && <img src={item.images[0]} alt="" loading="lazy" decoding="async"/>}</div><div className="caption"><h3>{item.title}</h3><b>{item.price?.toLocaleString('pl-PL')} zł</b></div>{shippingLabel(item.workshop) && <p className="shipping-label">{shippingLabel(item.workshop)}</p>}
     </Link></ListableTile>)}</div>
   </section>;
@@ -99,7 +100,19 @@ export default function Storefront({params,catalogPage,items,categoryItems,loadi
   const category=catalogCategory(params.get('kategoria'), section);
   const collection=browseCollections.find(c=>c.id===params.get('kolekcja'));
   const filtered=Boolean(query||category), landing=!collection&&!filtered;
-  const {pathname, search:locationSearch, hash:publicHash, state} = useLocation();
+  const {pathname, search:locationSearch, hash:publicHash, state, key:locationKey} = useLocation();
+  const [draw, setDraw] = useState(0);
+  const visit = state?.homeVisit ?? draw;
+  // Save the draw before the grid paints. History navigation, sorting and
+  // pagination can then reuse it without putting a tracking value in URLs.
+  useLayoutEffect(() => {
+    if (!landing) return;
+    const entry = window.history.state;
+    if (entry?.usr?.homeVisit != null) return;
+    const current = nextVisit();
+    window.history.replaceState({...entry, usr:{...entry?.usr, homeVisit:current}}, '');
+    setDraw(current);
+  }, [landing, locationKey]);
   const hash = publicHash || (isStorefrontCard(state?.returnCard) ? '#' + state.returnCard : '');
   // Accept previously shared tile links and keep their target in this history entry.
   useLayoutEffect(() => {
@@ -133,10 +146,10 @@ export default function Storefront({params,catalogPage,items,categoryItems,loadi
   const visible=useMemo(()=>{
     const match=searchTest(query);
     const list=(personal ? (feed.data || []) : collection?groups[collection.id]:catalog).filter(i=>!fulfillment || i.workshop?.mode===fulfillment).filter(i=>!category||inCategory(i,category,section)).filter(i=>!query || match(i));
-    if(landing && sort==='wybrane')return rotateStudios(list);
+    if(landing && sort==='wybrane')return rotateStudios(list,visit);
     if(sort!=='wybrane')list.sort((a,b)=>(Number(a.price)-Number(b.price))*(sort==='rosnaco'?1:-1));
     return list;
-  },[collection,groups,catalog,category,section,query,sort,fulfillment,personal,feed.data,landing]);
+  },[collection,groups,catalog,category,section,query,sort,fulfillment,personal,feed.data,landing,visit]);
   useEffect(()=>{
     if(query && !busy && !error) window.dispatchEvent(new CustomEvent('dzikitarg:metric',{detail:{kind:'view_search_results',count:visible.length}}));
   },[query,busy,error,visible.length]);
@@ -185,7 +198,7 @@ export default function Storefront({params,catalogPage,items,categoryItems,loadi
     if (nextLimit === defaultLimit) next.delete('limit'); else next.set('limit',String(nextLimit));
     const newHash = isStorefrontCard(publicHash.slice(1)) ? '' : publicHash;
     if (nextSort !== sort || mode !== fulfillment) next.delete('strona');
-    navigate(catalogHref(next) + newHash,{replace:true,preventScrollReset:true,state:{...state,returnCard:null}});
+    navigate(catalogHref(next) + newHash,{replace:true,preventScrollReset:true,state:{...state,homeVisit:landing ? visit : state?.homeVisit,returnCard:null}});
   }
   function openHomeLink(event, anchor = event.currentTarget) {
     const destination = event.currentTarget.getAttribute('href');
@@ -217,9 +230,9 @@ export default function Storefront({params,catalogPage,items,categoryItems,loadi
   const newcomers=Object.values(creators).map(c=>c.studio).filter(s=>s && Date.parse(s.created)>Date.now()-30*86400000).sort((a,b)=>b.created.localeCompare(a.created)).slice(0,4);
   const title=collection?.name || resultLabel(query, section, category?.name) || 'Odkrywaj rękodzieło';
   return <InspirationMembership user={user}><div className="workshop">
-    <StorefrontHeader catalog={catalog} onOpenBrowseLink={landing ? openHomeLink : undefined} homeUrl={fromHome ? homeUrl : undefined} homeState={fromHome ? state : undefined} user={user} query={query} searchInputRef={searchInput} onSearch={submitSearch} onPick={(kategoria,typ,anchor)=>search(typ?{kategoria,typ}:{kategoria},anchor)}/>
+    <StorefrontHeader catalog={catalog} onOpenBrowseLink={landing ? openHomeLink : undefined} homeUrl={landing ? '/' : fromHome ? homeUrl : undefined} homeState={landing ? {} : fromHome ? state : undefined} user={user} query={query} searchInputRef={searchInput} onSearch={submitSearch} onPick={(kategoria,typ,anchor)=>search(typ?{kategoria,typ}:{kategoria},anchor)}/>
     <main>
-    {landing && number === 1 && <section className="cover-photo"><div className="frame"><div className="cover-copy"><small>Polskie rękodzieło</small><h1>Znajdź coś<br/><em>swojego.</em></h1><p>Wyjątkowe przedmioty od niezależnych twórców.</p><a className="browse" href="#produkty">Odkryj rękodzieło <ArrowRight size={17}/></a></div></div></section>}
+    {landing && number === 1 && <section className="cover-photo"><div className="frame"><div className="cover-copy"><small>Polskie rękodzieło</small><h1>Znajdź coś<br/><em>swojego.</em></h1><p>Wyjątkowe przedmioty od niezależnych twórców.</p><Link className="browse" to={{pathname,search:locationSearch,hash:"#produkty"}} state={{homeVisit:visit}}>Odkryj rękodzieło <ArrowRight size={17}/></Link></div></div></section>}
     <section className="frame listing" id="produkty">{!landing && <Link className="back" to={homeUrl} state={fromHome ? state : undefined}>← Strona główna</Link>}
     <div className="listing-head"><div><small>Od niezależnych twórców</small>{landing && number === 1 ? <h2>{title}</h2> : <h1>{number > 1 ? 'Rękodzieło – strona ' + number : catalogPage?.name || title}</h1>}</div>
     <div className="browse-filters"><label><span>Realizacja</span><select aria-label="Filtruj według realizacji" value={fulfillment} onChange={e=>updateList(sort,defaultLimit,e.target.value)}><option value="">Wszystkie</option><option value="ready">Gotowe do wysyłki</option><option value="made">Na zamówienie</option></select></label>
@@ -239,21 +252,21 @@ export default function Storefront({params,catalogPage,items,categoryItems,loadi
       {fulfillment && <button type="button" onClick={()=>updateList(sort,limit,'')}>Wyczyść filtr realizacji</button>}
       {!query && !fulfillment && !landing && <Link to={homeUrl} state={state}>Wróć do katalogu →</Link>}
     </div>:<>
-    <div className="offer-grid">{visible.slice(offset,shown).map(item=><ListableTile key={item.id} item={item} user={user}><ItemCard cardId={storefrontCardId(item.id)} detailState={{...(fromHome ? state : null),listingSearch:productSearch}} item={item} isFavorite={favorites.includes(item.id)} favoritesCount={favoriteCounts[item.id]} creatorName={creators[item.created_by_id]?.name} creatorAvatar={creators[item.created_by_id]?.avatar} showCreator/></ListableTile>)}</div>
+    <div className="offer-grid">{visible.slice(offset,shown).map(item=><ListableTile key={item.id} item={item} user={user}><ItemCard cardId={storefrontCardId(item.id)} detailState={{...(landing ? {homeVisit:visit} : fromHome ? state : null),listingSearch:productSearch}} item={item} isFavorite={favorites.includes(item.id)} favoritesCount={favoriteCounts[item.id]} creatorName={creators[item.created_by_id]?.name} creatorAvatar={creators[item.created_by_id]?.avatar} showCreator/></ListableTile>)}</div>
     <div className="load-more">
-      {number > 1 && <Link to={pageLink(number-1)}>← Poprzednia strona</Link>}
+      {number > 1 && <Link state={{homeVisit:visit}} to={pageLink(number-1)}>← Poprzednia strona</Link>}
       <span aria-live="polite">{offset ? (offset+1) + '–' + shown : 'Wyświetlono ' + shown} z {visible.length} ofert</span>
       {shown < visible.length && <button onClick={()=>updateList(sort,shown-offset+pageSize)}>Ładuj więcej</button>}
-      {landing && shown < visible.length && <Link to={pageLink(Math.floor(shown/pageSize)+1)}>Następna strona →</Link>}
+      {landing && shown < visible.length && <Link state={{homeVisit:visit}} to={pageLink(Math.floor(shown/pageSize)+1)}>Następna strona →</Link>}
     </div></>}
     {catalogPage && !query && guidesFor(catalogPage.path).map(a=><div className="occasion-links" key={a.path}><Link to={a.path}>{a.name} →</Link></div>)}
     {catalogPage && !query && guides[catalogPage.id]?.map(tip => <details className="catalog-guide" key={tip.heading}>
       <summary>{tip.heading}</summary><p>{tip.text}</p>
     </details>)}
     </section>
-    {landing && number === 1 && <>{feed.data?.length > 0 && <Rail user={user} collection={followedCollection} items={feed.data} params={params}/>}<aside className="frame makers"><img src="/brand/pracownie/patera.webp" alt="Ręcznie uformowana ceramiczna patera w dłoniach" loading="lazy"/><div><small>Polskie pracownie</small><h2>Każdy przedmiot<br/>ma swojego <em>twórcę.</em></h2><Link id="poznaj-tworcow" to="/pracownie/" onClick={openHomeLink}>Poznaj twórców →</Link></div></aside>
+    {landing && number === 1 && <>{feed.data?.length > 0 && <Rail visit={visit} user={user} collection={followedCollection} items={feed.data} params={params}/>}<aside className="frame makers"><img src="/brand/pracownie/patera.webp" alt="Ręcznie uformowana ceramiczna patera w dłoniach" loading="lazy"/><div><small>Polskie pracownie</small><h2>Każdy przedmiot<br/>ma swojego <em>twórcę.</em></h2><Link id="poznaj-tworcow" to="/pracownie/" onClick={openHomeLink}>Poznaj twórców →</Link></div></aside>
     {newcomers.length>0 && <div className="frame"><nav className="occasion-links"><strong>Poznaj nowych twórców</strong>{newcomers.map(s=><Link key={s.path} to={s.path}>{s.name} →</Link>)}</nav></div>}
     {Object.values(creators).some(c=>c.studio) && <div className="frame"><nav className="occasion-links" aria-label="Polecane pracownie">{Object.values(creators).filter(c=>c.studio).map(c=>c.studio).sort((a,b)=>a.path.localeCompare(b.path)).slice(0,12).map(s=><Link key={s.path} to={s.path}>{s.name}</Link>)}</nav></div>}
-    {collections.filter(c=>!occasions.some(p=>p.id===c.id)).map(c=>groups[c.id].length>0&&<Rail user={user} key={c.id} collection={c} items={groups[c.id]} params={params}/>)}</>}</main><Footer onOpenCollection={landing ? openHomeLink : undefined}/>
+    {collections.filter(c=>!occasions.some(p=>p.id===c.id)).map(c=>groups[c.id].length>0&&<Rail visit={visit} user={user} key={c.id} collection={c} items={groups[c.id]} params={params}/>)}</>}</main><Footer onOpenCollection={landing ? openHomeLink : undefined}/>
   </div></InspirationMembership>;
 }

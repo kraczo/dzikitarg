@@ -26,7 +26,7 @@ export function openResultsFromList(navigate, destination, anchor, isHome, posit
   const sourceState = {...entry?.usr, [isHome ? 'homeReturn' : 'resultsReturn']:view};
   window.history.replaceState({...entry, usr:sourceState}, '', '#' + anchor.id);
   const homeReturn = savedHomeView(sourceState);
-  navigate(destination, {state:homeReturn ? {homeReturn} : null});
+  navigate(destination, {state:homeReturn ? {homeReturn, homeVisit:sourceState.homeVisit} : null});
 }
 
 // Some browsers discard pushState data when a deep link is reloaded.
