@@ -1,5 +1,6 @@
 import { AccountGreeting } from '@/components/storefront/AccountNavigation';
 import { hasStudioContent } from '../../server/studioContent';
+import StudioTools from '@/components/profile/StudioTools';
 import PaymentDetailsNotice from '@/components/profile/PaymentDetailsNotice';
 import { productPath } from '@/lib/productPath';
 import React, { useState, useEffect } from 'react';
@@ -184,6 +185,7 @@ export default function Profile() {
         </div>
       </div>
 
+      <StudioTools user={user} items={myListings} published={publishedStudio}/>
       <section className="account-next" aria-labelledby="account-next-title">
         <PaymentDetailsNotice user={user} listings={myListings} />
         <div className="account-next-heading">

@@ -134,8 +134,9 @@ export default function Messages() {
 
   const getDisplayName = (email, senderName) => {
     const u = partnerMap[email];
-    if (u) return u.display_name || u.full_name || email;
-    return senderName || email;
+    const label=email?.startsWith('u_') && !email.includes('@') ? 'Użytkownik' : email;
+    if (u) return u.display_name || u.full_name || label;
+    return senderName || label;
   };
 
   // Current conversation thread

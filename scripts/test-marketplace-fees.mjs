@@ -222,6 +222,17 @@ try {
     event({ ...expired.session, payment_status: 'unpaid' }, 'checkout.session.expired'),
   ]);
   assert.equal((await prisma.item.findUniqueOrThrow({ where: { id: expired.item.id } })).quantity, 1);
+  const pair=await Promise.all([publish(),publish()]);
+  const both=await post('/api/entities/Order',{...orderData,item_id:pair[0].json().id,extras:[{id:pair[1].json().id}],checkout_key:randomUUID(),total_grosz:24098});
+  // Sellers cannot buy their own group.
+  assert.equal(both.statusCode,409);
+  const guest=await app.inject({method:'POST',url:'/api/orders/guest',remoteAddress:'127.0.0.88',headers,
+    payload:{...orderData,item_id:pair[0].json().id,extras:[{id:pair[1].json().id}],checkout_key:randomUUID(),total_grosz:24098}});
+  assert.equal(guest.statusCode,201,guest.body);
+  const {id,data}=sessions.at(-1);
+  assert.equal(data.payment_intent_data.application_fee_amount,1200);
+  await event({id,metadata:data.metadata,payment_status:'unpaid'},'checkout.session.expired');
+  assert.equal(await prisma.item.count({where:{id:{in:pair.map(i=>i.json().id)},quantity:1,status:'AVAILABLE'}}),2);
   console.log(
     'Passed: Warsaw cutoff, free promotion, concurrent 20th listing, paid credits, repeated webhook, commission listing, Connect sale and expiry.',
   );

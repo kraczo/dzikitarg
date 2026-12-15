@@ -403,6 +403,7 @@ model StudioMetric {
 }
 
 model Order {
+  reservationDueAt DateTime? @map("reservation_due_at")
   reminderAt DateTime? @map("reminder_at")
   basket Json?
 

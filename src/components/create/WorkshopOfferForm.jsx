@@ -14,7 +14,7 @@ import './offerForm.css';
 const currency = new Intl.NumberFormat('pl-PL', {style:'currency',currency:'PLN',minimumFractionDigits:0,maximumFractionDigits:2});
 const durations = {24:'24 godziny',48:'48 godzin',72:'72 godziny',168:'7 dni'};
 
-export default function WorkshopOfferForm({itemId, data, setData, type, setType, images, setImages, upload, categories,
+export default function WorkshopOfferForm({allowSeries,applyTags,itemId, data, setData, type, setType, images, setImages, upload, categories,
   busy, setBusy, accepted, setAccepted, publish, pending, publishError, editing = false, auctionPrice, account, draftSaved, publication, children}) {
   const [review,setReview] = useState(false);
   const [missingPhoto,setMissingPhoto] = useState(false);
@@ -39,7 +39,15 @@ export default function WorkshopOfferForm({itemId, data, setData, type, setType,
   const price = editing && auction ? auctionPrice : data[priceKey];
   const change = (key,value) => setData(previous=>({...previous,[key]:value}));
 
+  const maySplit=allowSeries && !auction && !editing && !data.size_variants?.length && images.length>=2 && images.length<=10 && new Set(images).size===images.length;
+  const series=maySplit && data.series;
   function check(e) {
+    if(data.series && !maySplit)change('series',null);
+    if(series){
+      const names=[data.title,...images.slice(1).map(src=>series[src]?.title||'')].map(t=>t.trim().toLowerCase());
+      if(names.some(n=>n.length<2)||new Set(names).size!==names.length){e.preventDefault();setSizeError('Nadaj każdej pracy inną nazwę.');return}
+      setSizeError('');
+    }
     e.preventDefault();
     if (busy) return;
     if (!images.length && !(editing && data.allowEmptyGallery)) {
@@ -66,8 +74,8 @@ export default function WorkshopOfferForm({itemId, data, setData, type, setType,
           onChange={event => { setUseAi(event.target.checked); setAutoPhotos(null); }}/>
           <span>Podpowiedzi ze zdjęcia. OpenAI przeanalizuje maksymalnie 3 pierwsze zdjęcia po zakończeniu dodawania i zaproponuje tytuł, opis, kategorię, frazy wyszukiwania i opisy ujęć. Sprawdź propozycje przed publikacją.</span></label>}
         <OfferPhotos onUploadComplete={!editing && useAi ? setAutoPhotos : undefined} images={images} setImages={setImages} upload={upload} busy={busy} setBusy={setBusy} requiredError={missingPhoto}/>
-        {!editing && useAi && !busy && images[0] && <OfferSuggestion key={JSON.stringify(images.slice(0, 3))}
-          photos={images.slice(0, 3)} autoPhotos={autoPhotos} categories={categories} data={data} setData={setData}/>}
+        {(editing || useAi) && !busy && images[0] && <OfferSuggestion applyTags={applyTags} key={JSON.stringify(images.slice(0, 3))}
+          photos={images.slice(0, 3)} autoPhotos={editing?null:autoPhotos} categories={categories} data={data} setData={setData}/>}
         <section><h2>O przedmiocie</h2>
           <label className="offer-field">Nazwa pracy<input required value={data.title} onChange={e=>change('title',e.target.value)} placeholder="np. Lampa z drewna „Żar”"/></label>
           <label className="offer-field"><span id="offer-description-label">Opis</span><textarea aria-labelledby="offer-description-label" rows="4" value={data.description} onChange={e=>change('description',e.target.value)} placeholder="Opisz materiały, wymiary i sposób wykonania."/></label>
@@ -108,6 +116,13 @@ export default function WorkshopOfferForm({itemId, data, setData, type, setType,
           <label className="offer-check"><input type="checkbox" checked={data.negotiable} onChange={e=>change('negotiable',e.target.checked)}/>Cena do negocjacji</label>}</>}
         </section>
         <FulfillmentFields account={account} value={data.workshop} change={v=>change('workshop',v)}/>
+        {maySplit && <section><label className="offer-check"><input type="checkbox" checked={!!series} onChange={e=>change('series',e.target.checked?{}:null)}/>Seria prac · osobna oferta dla każdego zdjęcia</label>
+          {series && <><p className="offer-note">Pierwsze zdjęcie użyje głównej nazwy i ceny. Wszystkie prace mają ten sam opis, liczbę sztuk, kategorię i warunki wysyłki. Sprawdź zgodność przed publikacją.</p>
+            {images.slice(1).map(src=><div key={src} className="offer-pair"><img width="72" alt="" src={src}/>
+              <label className="offer-field">Nazwa pracy<input required maxLength={180} value={series[src]?.title||''} onChange={e=>change('series',{...series,[src]:{...series[src],title:e.target.value}})}/></label>
+              <label className="offer-field">Cena w zł<input required type="number" step=".01" min=".01" value={series[src]?.price||''} onChange={e=>change('series',{...series,[src]:{...series[src],price:e.target.value}})}/></label></div>)}
+            {sizeError && <p role="alert">{sizeError}</p>}</>}
+        </section>}
         {publication}
         <details className="offer-extra"><summary>{editing ? 'Dodatkowe informacje' : 'Dodatkowe informacje i dostawa'}</summary><div>{children}</div></details>
         <button ref={submit} className="offer-primary" type="submit" disabled={busy}>Sprawdź ofertę <ArrowRight size={16}/></button>
@@ -127,10 +142,11 @@ export default function WorkshopOfferForm({itemId, data, setData, type, setType,
         </div>
         {review && <form className="offer-confirm" onSubmit={e=>{e.preventDefault();if((editing || accepted) && !pending) publish();}}>
           <p>{auction ? (editing ? 'Aukcja' : 'Aukcja · '+durations[data.auctionDuration]+' · podbicie '+currency.format(data.bidIncrement)) : 'Liczba sztuk: '+data.quantity+(data.negotiable?' · Cena do negocjacji':'')}</p>
+          {series && <div><strong>Opublikujesz {images.length} ofert z jednym zdjęciem każda</strong>{images.slice(1).map(src=><p key={src}>{series[src]?.title} · {currency.format(series[src]?.price)}</p>)}</div>}
           {!editing && <label className="offer-check"><input required type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>Akceptuję <Link to="/SellerTerms" target="_blank" rel="noopener">Regulamin Sprzedającego</Link>.</span></label>}
           {publishError && <p role="alert" className="offer-error">{editing ? 'Nie udało się zapisać zmian.' : 'Nie udało się opublikować oferty.'} Spróbuj ponownie.</p>}
           <div className="offer-actions"><button type="button" disabled={pending} onClick={()=>{setReview(false);requestAnimationFrame(()=>submit.current?.focus());}}>Wróć do edycji</button>
-          <button className="offer-primary" type="submit" disabled={pending}>{editing ? (pending ? 'Zapisywanie…' : 'Zapisz zmiany') : pending?'Publikowanie…':auction?'Rozpocznij aukcję':'Opublikuj ofertę'}</button></div>
+          <button className="offer-primary" type="submit" disabled={pending}>{editing ? (pending ? 'Zapisywanie…' : 'Zapisz zmiany') : pending?'Publikowanie…':auction?'Rozpocznij aukcję':series?'Opublikuj serię ('+images.length+')':'Opublikuj ofertę'}</button></div>
         </form>}
       </aside>
     </div>

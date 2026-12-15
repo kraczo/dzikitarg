@@ -36,6 +36,7 @@ if (prototypeSite) {
 import Help from './pages/Help';
 import StudioDirectory from './pages/StudioDirectory';
 import StudioRoute from './pages/StudioRoute';
+import Basket from './components/item/Basket';
 import SellerProfile from './pages/SellerProfile';
 import ArtistPortfolio from './pages/ArtistPortfolio';
 import { StudioPreviewPage } from './components/seller/StudioPreview';
@@ -117,6 +118,7 @@ const AuthenticatedApp = () => {
     <>
     <React.Suspense fallback={<p role="status">Ładowanie…</p>}>
     <Routes>
+      <Route path="/koszyk" element={<MarketplacePage name="Basket"><Basket/></MarketplacePage>}/>
       <Route path="/login" element={standalone('Login', <Login />)} />
       <Route path="/register" element={standalone('Register', <Register />)} />
       <Route path="/forgot-password" element={standalone('ForgotPassword', <ForgotPassword />)} />

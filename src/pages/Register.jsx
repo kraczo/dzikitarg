@@ -20,6 +20,9 @@ export default function Register() {
   const [showOtp, setShowOtp] = useState(false);
   const [otpCode, setOtpCode] = useState("");
 
+  const code=new URLSearchParams(location.search).get('poleca');
+  const invite=/^[a-zA-Z0-9_-]{1,120}$/.test(code||'')?code:null;
+  const [acceptInvite,allow]=useState(true);
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -33,7 +36,7 @@ export default function Register() {
     }
     setLoading(true);
     try {
-      await base44.auth.register({ email, password });
+      await base44.auth.register({ email, password, invite:acceptInvite?invite:null });
       setShowOtp(true);
     } catch (err) {
       setError(authErrorMessage(err));
@@ -168,6 +171,7 @@ export default function Register() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        {invite && <label><input type="checkbox" checked={acceptInvite} onChange={e=>allow(e.target.checked)}/> Uwzględnij polecenie twórcy w liczniku rejestracji. Twórca zobaczy tylko liczbę poleceń.</label>}
         <div className="space-y-2">
           <Label htmlFor="email">E-mail</Label>
           <div className="relative">

@@ -7,7 +7,7 @@
   notice.className = 'dt-analytics-choice';
   notice.setAttribute('aria-label', 'Ustawienia Google Analytics');
   notice.innerHTML = `<strong>Statystyki odwiedzin</strong>
-    <p>Za Twoją zgodą użyjemy Google Analytics i plików cookies do mierzenia odsłon, liczby zamówień i wartości zamówionych produktów. Wybór możesz zmienić na stronie <a href="/CookiePolicy">Pliki cookies</a>.</p>
+    <p>Za Twoją zgodą użyjemy Google Analytics i plików cookies do mierzenia odsłon i działań w sklepie, tworzenia statystyk pracowni oraz pomiaru liczby zamówień i wartości zamówionych produktów. Wybór możesz zmienić na stronie <a href="/CookiePolicy">Pliki cookies</a>.</p>
     <div><button type="button" value="denied">Odrzucam</button><button type="button" value="granted">Zgadzam się</button></div>`;
   document.body.append(notice);
 
@@ -25,7 +25,7 @@
     const path = location.pathname;
     if (window.dzikiCatalogPaths?.has(path)) return path;
     if (/^\/(produkt|pracownia)\/[a-z\d-]+\/?$/.test(path)) return path;
-    if (/^\/(Search|Polecane|ForCreators|Archive|pracownie|About|Help|Terms|SellerTerms|CookiePolicy|PrivacyPolicy|ShippingPayments|ReturnsComplaints)?\/?$/i.test(path)) return path;
+    if (/^\/(koszyk|Search|Polecane|ForCreators|Archive|pracownie|About|Help|Terms|SellerTerms|CookiePolicy|PrivacyPolicy|ShippingPayments|ReturnsComplaints)?\/?$/i.test(path)) return path;
     return null;
   }
   function initialize(page, sendPageView) {
@@ -96,14 +96,25 @@
     if (!initialized) initialize(page, false);
     gtag('event', 'begin_checkout', {
       ...page, send_to: id, currency: 'PLN', value,
-      items: [{item_id, quantity: 1, price: value}],
+      items: event.detail.items || [{item_id, quantity: 1, price: value}],
       event_callback: proceed, event_timeout: 600,
     });
   });
 
+  window.addEventListener('dzikitarg:metric', ({detail})=>{
+    if(choice!=='granted' || !detail)return;
+    const {kind,item_id,count}=detail;
+    if(!['view_item','view_search_results','add_to_cart','add_to_wishlist'].includes(kind))return;
+    if(!initialized) initialize({page_location:location.origin+'/',page_referrer:'',page_title:'Dziki Targ'},false);
+    const fields=kind==='view_search_results'?{search_term:'[prywatne]',results_count:count,zero_results:count===0}:
+      {items:[{item_id}]};
+    gtag('event',kind,{send_to:id,...fields});
+  });
+
   // The checkout dispatches only after the API returns a confirmed order, for guests and signed-in buyers.
   const recorded = new Set();
-  window.addEventListener('dzikitarg:purchase', ({ detail }) => {
+  window.addEventListener('dzikitarg:purchase', event => {
+    const {detail}=event;
     if (choice !== 'granted' || !detail) return;
     const { transaction_id, item_id, quantity, value, shipping } = detail;
     if (typeof transaction_id !== 'string' || !transaction_id || typeof item_id !== 'string' || !item_id ||
@@ -116,9 +127,11 @@
     gtag('set', page);
     if (!initialized) initialize(page, false);
     recorded.add(transaction_id);
+    if(detail.proceed)event.preventDefault();
     gtag('event', 'purchase', {
       ...page, send_to: id, transaction_id, currency: 'PLN', value, shipping,
-      items: [{item_id, quantity, price: Math.round(value * 100 / quantity) / 100}],
+      ...(detail.proceed ? {event_callback:detail.proceed,event_timeout:600}:{}),
+      items: detail.items || [{item_id, quantity, price: Math.round(value * 100 / quantity) / 100}],
     });
   });
 

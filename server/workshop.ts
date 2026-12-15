@@ -1,3 +1,4 @@
+import { registerStudioTools } from './studioTools.js';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -23,6 +24,7 @@ function card(row: any) {
 
 export function registerWorkshopRoutes(app: FastifyInstance) {
   app.addHook('onSend', async (_req, reply) => { reply.header('Cache-Control', 'private, no-store'); });
+  registerStudioTools(app);
   const write = { onRequest: app.csrfProtection };
   app.get('/api/workshop/templates', async req => prisma.offerTemplate.findMany({
     where: { ownerId: await account(req) }, select: { id:true, name:true, values:true }, orderBy:{name:'asc'},

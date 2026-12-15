@@ -84,7 +84,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
     return user ? { user: publicUser(user) } : reply.code(401).send({ error: 'unauthorized' });
   });
   app.post('/api/auth/register', { onRequest: app.csrfProtection, config: { rateLimit: { max: 5, timeWindow: '1 hour' } } }, async (request, reply) => {
-    const parsed = credentials.safeParse(request.body);
+    const parsed = credentials.extend({invite:z.string().regex(/^[a-zA-Z0-9_-]{1,120}$/).nullish()}).safeParse(request.body);
     if (!parsed.success) {
       const field = parsed.error.issues[0]?.path[0];
       return reply.code(400).send({error:field === 'password' ? 'invalid_password_length' : 'invalid_email'});
@@ -95,7 +95,9 @@ export async function registerAuthRoutes(app: FastifyInstance) {
     let created = false;
     if (!user) {
       try {
-        user = await prisma.user.create({data:{email, passwordHash:await argon2.hash(password), passwordResetRequired:false, status:'ACTIVE'}});
+        const code=parsed.data.invite;
+        const inviter=code ? await prisma.user.findFirst({where:{OR:[{id:code},{legacyId:code}],status:'ACTIVE'},select:{id:true}}) : null;
+        user = await prisma.user.create({data:{email,invitedBy:inviter?.id, passwordHash:await argon2.hash(password), passwordResetRequired:false, status:'ACTIVE'}});
         created = true;
       } catch (error) {
         if ((error as {code?:string}).code !== 'P2002') throw error;

@@ -53,11 +53,23 @@ const script=readFileSync('public/analytics/measurement.js','utf8');
 for(const choice of ['denied','granted']){
   const element={append(){},addEventListener(){},setAttribute(){},querySelectorAll(){return []}};
   const location=new URL('https://dzikitarg.pl/prezenty/do-50-zl/?utm_source=pinterest&utm_medium=social&private=secret');
-  const window={addEventListener(){},dispatchEvent(){},dzikiCatalogPaths:new Set([location.pathname]),navigation:element};
+  const listeners={};
+  const window={addEventListener:(name,fn)=>{listeners[name]=fn},dispatchEvent(){},dzikiCatalogPaths:new Set([location.pathname]),navigation:element};
   const document={currentScript:{dataset:{measurement:'G-TEST'}},createElement:()=>element,body:element,head:element,cookie:'',referrer:''};
   vm.runInNewContext(script,{window,document,location,Event,URL,URLSearchParams,localStorage:{getItem:()=>choice}});
+  let waited=false;
+  const event={preventDefault(){waited=true},detail:{transaction_id:'one',item_id:'abc',quantity:1,value:90,shipping:18.49,items:[{item_id:'abc',quantity:1,price:45},{item_id:'xyz',quantity:1,price:45}],proceed(){}}};
+  listeners['dzikitarg:metric']({detail:{kind:'view_search_results',count:0}});
+  listeners['dzikitarg:purchase'](event);
+  listeners['dzikitarg:purchase'](event);
+  assert.equal(waited,choice==='granted');
   if(choice==='denied') assert.equal(window.dataLayer,undefined);
   else {
+    const purchases=window.dataLayer.filter(args=>args[1]==='purchase');
+    assert.equal(purchases.length,1);
+    assert.equal(purchases[0][2].items.length,2);
+    assert.equal(purchases[0][2].event_callback,event.detail.proceed);
+    assert(window.dataLayer.some(args=>args[1]==='view_search_results' && args[2].zero_results));
     assert.equal(window.dzikiLanding,'Pinterest');
     assert.ok(JSON.stringify(window.dataLayer).includes('utm_source=pinterest'));
     assert.ok(!JSON.stringify(window.dataLayer).includes('secret'));

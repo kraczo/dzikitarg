@@ -28,7 +28,7 @@ const sections = [
   },
   {
     title: 'Wysyłka',
-    body: "Za przygotowanie produktu, jego odpowiednie zapakowanie oraz przekazanie przesyłki przewoźnikowi odpowiada sprzedający.\n\nSposób dostawy wybierasz przy składaniu zamówienia. Cena nadania InPost zależy od gabarytu zapakowanego przedmiotu. Każda sztuka jest nadawana osobno. Odbiór osobisty jest bezpłatny.\n\nW przypadku zakupu produktów od różnych twórców zamówienia mogą być wysyłane w osobnych przesyłkach.",
+    body: "Za przygotowanie produktu, jego odpowiednie zapakowanie oraz przekazanie przesyłki przewoźnikowi odpowiada sprzedający.\n\nSposób dostawy wybierasz przy składaniu zamówienia. Cena nadania InPost zależy od gabarytu zapakowanego przedmiotu. Domyślnie każda sztuka jest nadawana osobno. Jeśli twórca dopuszcza łączenie różnych prac, a gabaryt, termin i sposób rozliczenia są zgodne, koszyk obliczy cenę wspólnej paczki. Liczbę paczek i koszt sprawdzisz przed zakupem. Odbiór osobisty jest bezpłatny.\n\nProdukty od różnych twórców zamawiasz i opłacasz oddzielnie.",
   },
   {
     title: 'Cennik dostawy InPost',

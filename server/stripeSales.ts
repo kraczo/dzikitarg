@@ -1,3 +1,4 @@
+import { releaseStock, orderLabel, basketLines } from './basket.js';
 import Stripe from 'stripe';
 import { OrderFlowError } from './orderError.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -94,8 +95,8 @@ export async function createSaleCheckout(order: Sale, fee: number, request: Fast
           currency: 'pln',
           unit_amount: order.totalAmount.times(100).toNumber(),
           product_data: {
-            name: order.item.title,
-            description: `${order.quantity} szt. • dostawa ${order.shippingCost.toFixed(2)} zł`,
+            name: orderLabel(order).slice(0,200),
+            description: `${basketLines(order).length || order.quantity} szt. • dostawa ${order.shippingCost.toFixed(2)} zł`,
           },
         },
       },
@@ -114,6 +115,7 @@ export async function settleSale(event: Stripe.Event, session: Stripe.Checkout.S
   });
   if (!order && event.type === 'checkout.session.expired') return;
   if (!order) throw new Error('sale_not_recorded');
+  if (session.metadata?.order_id !== order.id) throw new Error('sale_reference_mismatch');
   const pending = { id: order.id, status: 'CONFIRMED', paymentStatus: 'PENDING' } as const;
   if (event.type === 'checkout.session.expired' || event.type === 'checkout.session.async_payment_failed') {
     await prisma.$transaction(async (tx) => {
@@ -122,14 +124,7 @@ export async function settleSale(event: Stripe.Event, session: Stripe.Checkout.S
         data: { status: 'CANCELLED', stripeUrl: null },
       });
       if (result.count) {
-        await tx.item.update({
-          where: { id: order.itemId },
-          data: { quantity: { increment: order.quantity } },
-        });
-        await tx.item.updateMany({
-          where: { id: order.itemId, status: 'SOLD' },
-          data: { status: 'AVAILABLE' },
-        });
+        await releaseStock(tx,order);
       }
     });
   } else if (session.payment_status === 'paid') {

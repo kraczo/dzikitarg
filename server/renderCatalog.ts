@@ -1,3 +1,4 @@
+import {roundRobin} from './roundRobin.js';
 import { studioTrust } from './reviewTrust.js';
 import { articles, guidesFor, aboutFacts, hub, readingPages } from './knowledge.js';
 import { readFileSync } from 'node:fs';
@@ -79,7 +80,7 @@ async function catalog(path:string, params:URLSearchParams):Promise<Page> {
     ['handmade','art'].includes(item.category) || /^(handmade|art)_/.test(item.subcategory || ''));
   const start = (number - 1) * pageSize;
   if (number > 1 && (page || start >= filtered.length)) return missing();
-  const shown = page ? filtered : filtered.slice(start,start + pageSize);
+  const shown = page ? filtered : roundRobin(filtered,i=>i.sellerId).slice(start,start + pageSize);
   const subpages = page?.group ? categoryPages.filter(p => p.group === page.group &&
     (page.section ? !p.section : p.section && filtered.some(i => inPage(i,p)))) : [];
   const pageLink = (n:number) => n === 1 ? '/' : '/?strona=' + n;

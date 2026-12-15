@@ -14,10 +14,10 @@ try {
  'DROP TABLE IF EXISTS orders,items,users',
  'CREATE TABLE users(id text PRIMARY KEY,full_name text,email text)',
  'CREATE TABLE items(id text PRIMARY KEY,seller_id text,title text,legacy_id text,images text[])',
- 'CREATE TABLE orders(id text,legacy_id text,item_id text,buyer_id text,buyer_name text,guest_email text,created_at timestamp,payment_confirmed_at timestamp,status text,payment_status text,payment_method text,quantity int,variant_size text,amount numeric,shipping_cost numeric,total_amount numeric)',
+ 'CREATE TABLE orders(id text,legacy_id text,item_id text,buyer_id text,buyer_name text,guest_email text,created_at timestamp,payment_confirmed_at timestamp,status text,payment_status text,payment_method text,quantity int,variant_size text,amount numeric,shipping_cost numeric,total_amount numeric,basket jsonb)',
  "INSERT INTO users VALUES ('buyer','Kupujący','buyer@example.test'),('seller','Twórca','seller@example.test')",
  "INSERT INTO items VALUES ('item','seller','Plakat 100%','old-item',ARRAY['/test-image.jpg'])",
- "INSERT INTO orders SELECT 'order-'||n,NULL,'item',CASE WHEN n=1 THEN NULL ELSE 'buyer' END,NULL,'guest@example.test','2026-12-07 12:00'::timestamp,NULL,CASE WHEN n=30 THEN 'CANCELLED' ELSE 'DELIVERED' END,CASE WHEN n<=20 THEN 'PAID' ELSE 'PENDING' END,'BLIK',1,'A3',49,10,59 FROM generate_series(1,30) n"
+ "INSERT INTO orders SELECT 'order-'||n,NULL,'item',CASE WHEN n=1 THEN NULL ELSE 'buyer' END,NULL,'guest@example.test','2026-12-07 12:00'::timestamp,NULL,CASE WHEN n=30 THEN 'CANCELLED' ELSE 'DELIVERED' END,CASE WHEN n<=20 THEN 'PAID' ELSE 'PENDING' END,'BLIK',1,'A3',49,10,59,NULL FROM generate_series(1,30) n"
  ]) await prisma.$executeRawUnsafe(sql);
  globalThis.testUser=null;assert.equal((await app.inject('/api/admin/orders')).statusCode,401);
  globalThis.testUser={role:'USER'};assert.equal((await app.inject('/api/admin/orders')).statusCode,403);

@@ -100,7 +100,7 @@ export default function Home() {
 
   const { data: users = [] } = useQuery({
     queryKey: ['users-map'],
-    queryFn: () => base44.entities.User.list().catch(() => []),
+    queryFn: () => base44.entities.User.list(undefined,1000).catch(() => []),
     staleTime: 120_000,
   });
 
@@ -108,8 +108,8 @@ export default function Home() {
     const map = {};
     users.forEach(u => {
       map[u.id] = {
-        studio:u.has_public_studio ? {name:studioName(u),path:studioPath(u)} : null,
-        name: u.display_name || u.full_name || (u.email ? u.email.split('@')[0] : ''),
+        studio:u.has_public_studio ? {name:studioName(u),path:studioPath(u),created:u.created_date} : null,
+        name: u.display_name || u.full_name || 'Twórca',
         avatar: u.avatar_url || null,
       };
     });

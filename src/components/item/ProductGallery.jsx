@@ -43,7 +43,7 @@ export default function ProductGallery({ images, title, workshop }) {
     <button aria-label="Następne zdjęcie" onClick={() => step(1)}><ChevronRight /></button>
   </div>;
   const count = images.length > 0 && <span className="count" aria-live="polite">{selected + 1} / {images.length}</span>;
-  const photo = loaded ? <img key={loaded} src={loaded} fetchpriority="high" alt={photoAlt({title,workshop},loaded,images.indexOf(loaded))} /> : (failed || !url) ? <span className="photo-empty">{failed ? 'Nie udało się wczytać zdjęcia' : 'Brak zdjęcia'}</span> : null;
+  const photo = loaded ? <img key={loaded} src={loaded} fetchPriority="high" alt={photoAlt({title,workshop},loaded,images.indexOf(loaded))} /> : (failed || !url) ? <span className="photo-empty">{failed ? 'Nie udało się wczytać zdjęcia' : 'Brak zdjęcia'}</span> : null;
   const loader = busy && <span className="photo-loader" role="status" aria-label="Ładowanie zdjęcia" />;
 
   return <div className="gallery-box">

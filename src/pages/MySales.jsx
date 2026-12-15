@@ -55,7 +55,7 @@ function InpostLabel({ order }) {
         locker ? 'Sprawdź punkt odbiorcy, wybierz gabaryt i uzupełnij dane w InPost. Po opłaceniu pobierz etykietę.' :
         'W InPost wybierz dostawę do domu lub firmy i gabaryt paczki. Po opłaceniu pobierz etykietę.'}
       {' '}Za nadanie płacisz jako sprzedawca.
-      {order.quantity > 1 && ` Liczba paczek w zamówieniu: ${order.quantity}. Każdą nadaj osobno.`}
+      {order.parcels > 1 && ` Liczba paczek w zamówieniu: ${order.parcels}. Każdą nadaj osobno.`}
     </p>
   </div>;
 }
@@ -105,7 +105,8 @@ function PendingOrderCard({ order, item, seller, onConfirm, onReject, isLoading 
           </div>
         </div>
 
-        {/* Buyer details */}
+        {order.basket?.map(line=><p className="text-sm" key={line.item_id}>{line.title} {line.size} · {Number(line.price).toLocaleString('pl-PL')} zł</p>)}
+                  {/* Buyer details */}
         <div className="bg-[#2d2a26] rounded-xl p-3 space-y-2">
           <p className="text-xs text-[#8b8580] font-semibold uppercase tracking-wide mb-2">Dane kupującego</p>
           <div className="flex items-center gap-2">
@@ -386,6 +387,7 @@ export default function MySales() {
                     </span>
                   </Link>
 
+                  {order.basket?.map(line=><p className="text-sm" key={line.item_id}>{line.title} {line.size} · {Number(line.price).toLocaleString('pl-PL')} zł</p>)}
                   {/* Buyer details */}
                   <div className="bg-[#1a1a1a] rounded-xl p-3 space-y-1.5">
                     <p className="text-xs text-[#8b8580] font-semibold uppercase tracking-wide mb-2">Dane kupującego</p>
@@ -423,11 +425,11 @@ export default function MySales() {
 
                   {order.variant_size && <p>Rozmiar {order.variant_size} · {formatPrice(order.variant_unit_price)}/szt.</p>}
                   <p>Produkty {formatPrice(order.amount)} + dostawa {formatPrice(order.shipping_cost)} = <strong>{formatPrice(order.total_amount)}</strong></p>
-                  {order.shipping_size && order.shipping_method !== 'pickup' && <p>Gabaryt InPost {order.shipping_size} · {order.quantity} szt.</p>}
+                  {order.shipping_size && order.shipping_method !== 'pickup' && <p>Gabaryt InPost {order.shipping_size} · paczki {order.parcels}</p>}
                   {order.status==='confirmed' && order.payment_status==='pending' && order.payment_method!=='stripe' && <div className="space-y-2 text-sm">
-                    {order.payment_method!=='arrange' && <p>Sprawdź rezerwację po 3 dniach od zamówienia · {new Date(Date.parse(order.created_date)+3*86400000).toLocaleDateString('pl-PL')}. Przed anulowaniem sprawdź wpływy na koncie.</p>}
+                    {order.payment_method!=='arrange' && <p>{order.reservation_due_at && <strong>{Date.now()>=Date.parse(order.reservation_due_at)?'Minął termin rezerwacji':'Rezerwacja do'} · {new Date(order.reservation_due_at).toLocaleString('pl-PL')}. </strong>}Przed anulowaniem sprawdź wpływy na koncie.</p>}
                     {order.reminder_at && <p role="status">Przypomnienie wysłano {new Date(order.reminder_at).toLocaleString('pl-PL')}</p>}
-                    {['blik','transfer'].includes(order.payment_method) && !order.payment_email_pending && Date.now()-Date.parse(order.reminder_at || order.created_date)>=86400000 &&
+                    {['blik','transfer'].includes(order.payment_method) && !order.payment_email_pending && Date.now()-Date.parse(order.reminder_at || order.created_date)>=86400000 && (!order.reservation_due_at || Date.parse(order.reservation_due_at)<=Date.now()+48*3600000) &&
                       <Button disabled={changeOrder.isPending} onClick={()=>{if(window.confirm('Wysłać kupującemu przypomnienie o wpłacie?'))changeOrder.mutate({id:order.id,changes:{remind:true}})}}>Przypomnij o wpłacie</Button>}
                   </div>}
                   {order.status === 'confirmed' && order.payment_method === 'arrange' &&

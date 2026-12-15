@@ -1,3 +1,5 @@
+import { searchTest,rotateStudios } from '@/lib/discovery';
+import {GiftFinder,SmallOffers} from './Discovery';
 import { guidesFor } from '../../../server/knowledge';
 import { guides, catalogHref, categoryPages, pageNumber, pageSize, occasions, giftPages } from '../../../server/catalogSeo';
 import BrandLogo from '@/components/BrandLogo';
@@ -129,14 +131,15 @@ export default function Storefront({params,catalogPage,items,categoryItems,loadi
     return [c.id,catalog.filter(c.matches).sort((a,b)=>rank(a.id)-rank(b.id)||new Date(b.created_date)-new Date(a.created_date))];
   })),[catalog]);
   const visible=useMemo(()=>{
-    const list=(personal ? (feed.data || []) : collection?groups[collection.id]:catalog).filter(i=>!fulfillment || i.workshop?.mode===fulfillment).filter(i=>!category||inCategory(i,category,section)).filter(i=>{
-      if(!query)return true;
-      const searchable=[i.title,i.description,i.subcategory,...(Array.isArray(i.tags)?i.tags:[])].join(' ').toLocaleLowerCase('pl');
-      return query.toLocaleLowerCase('pl').split(/\s+/).every(word=>searchable.includes(word));
-    });
+    const match=searchTest(query);
+    const list=(personal ? (feed.data || []) : collection?groups[collection.id]:catalog).filter(i=>!fulfillment || i.workshop?.mode===fulfillment).filter(i=>!category||inCategory(i,category,section)).filter(i=>!query || match(i));
+    if(landing && sort==='wybrane')return rotateStudios(list);
     if(sort!=='wybrane')list.sort((a,b)=>(Number(a.price)-Number(b.price))*(sort==='rosnaco'?1:-1));
     return list;
-  },[collection,groups,catalog,category,section,query,sort,fulfillment,personal,feed.data]);
+  },[collection,groups,catalog,category,section,query,sort,fulfillment,personal,feed.data,landing]);
+  useEffect(()=>{
+    if(query && !busy && !error) window.dispatchEvent(new CustomEvent('dzikitarg:metric',{detail:{kind:'view_search_results',count:visible.length}}));
+  },[query,busy,error,visible.length]);
   const targetIndex = hash.startsWith('#kafelek-') ? visible.findIndex(item=>'#'+storefrontCardId(item.id) === hash) : -1;
   const shown = categoryItems || giftPages.includes(catalogPage) ? visible.length : Math.min(visible.length, Math.max(offset + limit, targetIndex + 1));
   const sections = catalogPage?.group && !catalogPage.section
@@ -211,15 +214,17 @@ export default function Storefront({params,catalogPage,items,categoryItems,loadi
     searchInput.current?.focus();
     searchInput.current?.select();
   }
+  const newcomers=Object.values(creators).map(c=>c.studio).filter(s=>s && Date.parse(s.created)>Date.now()-30*86400000).sort((a,b)=>b.created.localeCompare(a.created)).slice(0,4);
   const title=collection?.name || resultLabel(query, section, category?.name) || 'Odkrywaj rękodzieło';
   return <InspirationMembership user={user}><div className="workshop">
-    <StorefrontHeader onOpenBrowseLink={landing ? openHomeLink : undefined} homeUrl={fromHome ? homeUrl : undefined} homeState={fromHome ? state : undefined} user={user} query={query} searchInputRef={searchInput} onSearch={submitSearch} onPick={(kategoria,typ,anchor)=>search(typ?{kategoria,typ}:{kategoria},anchor)}/>
+    <StorefrontHeader catalog={catalog} onOpenBrowseLink={landing ? openHomeLink : undefined} homeUrl={fromHome ? homeUrl : undefined} homeState={fromHome ? state : undefined} user={user} query={query} searchInputRef={searchInput} onSearch={submitSearch} onPick={(kategoria,typ,anchor)=>search(typ?{kategoria,typ}:{kategoria},anchor)}/>
     <main>
     {landing && number === 1 && <section className="cover-photo"><div className="frame"><div className="cover-copy"><small>Polskie rękodzieło</small><h1>Znajdź coś<br/><em>swojego.</em></h1><p>Wyjątkowe przedmioty od niezależnych twórców.</p><a className="browse" href="#produkty">Odkryj rękodzieło <ArrowRight size={17}/></a></div></div></section>}
     <section className="frame listing" id="produkty">{!landing && <Link className="back" to={homeUrl} state={fromHome ? state : undefined}>← Strona główna</Link>}
     <div className="listing-head"><div><small>Od niezależnych twórców</small>{landing && number === 1 ? <h2>{title}</h2> : <h1>{number > 1 ? 'Rękodzieło – strona ' + number : catalogPage?.name || title}</h1>}</div>
     <div className="browse-filters"><label><span>Realizacja</span><select aria-label="Filtruj według realizacji" value={fulfillment} onChange={e=>updateList(sort,defaultLimit,e.target.value)}><option value="">Wszystkie</option><option value="ready">Gotowe do wysyłki</option><option value="made">Na zamówienie</option></select></label>
     <label><span>Sortowanie</span><select aria-label="Sortuj oferty" value={sort} onChange={e=>updateList(e.target.value,defaultLimit)}><option value="wybrane">Wybrane</option><option value="rosnaco">Cena rosnąco</option><option value="malejaco">Cena malejąco</option></select></label></div></div>
+    {landing && number===1 && <GiftFinder items={catalog}/>}
     {!query && number === 1 && (landing || giftPages.includes(catalogPage)) && <nav className="occasion-links" aria-label="Pomysły na prezent">{giftPages.filter(p=>p!==catalogPage && groups[p.id]?.length).map(p=><Link key={p.id} to={p.path}>{p.name}</Link>)}</nav>}
     {catalogPage && !query && <div className="catalog-intro">
       <p>{catalogPage.description}</p>
@@ -228,7 +233,9 @@ export default function Storefront({params,catalogPage,items,categoryItems,loadi
     </div>}
     {busy?<div className="offer-grid">{Array.from({length:8},(_,i)=><ItemCardSkeleton key={i}/>)}</div>:error?<p>Nie udało się pobrać ofert. <button onClick={()=>personal && feed.isError ? feed.refetch() : retry()}>Spróbuj ponownie</button></p>:!visible.length?<div className="empty-results">
       <p role="status">{fulfillment ? 'Brak ofert przy wybranym sposobie realizacji.' : query ? 'Nie znaleziono ofert dla tej frazy.' : 'Brak ofert w tym wyborze.'}</p>
-      {query && <button type="button" onClick={editSearch}>Zmień frazę</button>}
+      {query && <><button type="button" onClick={editSearch}>Zmień frazę</button>
+        <p>Inne propozycje z pracowni</p><SmallOffers items={rotateStudios(catalog).slice(0,3)}/>
+        <Link to="/prezenty/">Przejrzyj pomysły na prezent →</Link></>}
       {fulfillment && <button type="button" onClick={()=>updateList(sort,limit,'')}>Wyczyść filtr realizacji</button>}
       {!query && !fulfillment && !landing && <Link to={homeUrl} state={state}>Wróć do katalogu →</Link>}
     </div>:<>
@@ -245,6 +252,7 @@ export default function Storefront({params,catalogPage,items,categoryItems,loadi
     </details>)}
     </section>
     {landing && number === 1 && <>{feed.data?.length > 0 && <Rail user={user} collection={followedCollection} items={feed.data} params={params}/>}<aside className="frame makers"><img src="/brand/pracownie/patera.webp" alt="Ręcznie uformowana ceramiczna patera w dłoniach" loading="lazy"/><div><small>Polskie pracownie</small><h2>Każdy przedmiot<br/>ma swojego <em>twórcę.</em></h2><Link id="poznaj-tworcow" to="/pracownie/" onClick={openHomeLink}>Poznaj twórców →</Link></div></aside>
+    {newcomers.length>0 && <div className="frame"><nav className="occasion-links"><strong>Poznaj nowych twórców</strong>{newcomers.map(s=><Link key={s.path} to={s.path}>{s.name} →</Link>)}</nav></div>}
     {Object.values(creators).some(c=>c.studio) && <div className="frame"><nav className="occasion-links" aria-label="Polecane pracownie">{Object.values(creators).filter(c=>c.studio).map(c=>c.studio).sort((a,b)=>a.path.localeCompare(b.path)).slice(0,12).map(s=><Link key={s.path} to={s.path}>{s.name}</Link>)}</nav></div>}
     {collections.filter(c=>!occasions.some(p=>p.id===c.id)).map(c=>groups[c.id].length>0&&<Rail user={user} key={c.id} collection={c} items={groups[c.id]} params={params}/>)}</>}</main><Footer onOpenCollection={landing ? openHomeLink : undefined}/>
   </div></InspirationMembership>;

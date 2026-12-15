@@ -1,3 +1,4 @@
+import { parcelCount, releaseStock,orderLabel,basketLines } from './basket.js';
 import { inpostNumber, sendTrackingEmail, trackingLinks } from './shipmentTracking.js';
 import { Prisma } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
@@ -54,8 +55,8 @@ function instructions(order: Order, shipping: Prisma.Decimal, total: Prisma.Deci
   const { seller } = order.item;
   const recipient = seller.shippingName || seller.fullName || seller.email;
   return [
-    `Zamówienie ${orderNumber(order)} na „${order.item.title}”.`,
-    `Wartość produktów (${order.quantity} szt.): ${money(order.amount)}`,
+    `Zamówienie ${orderNumber(order)} na „${orderLabel(order)}”.`,
+    `Wartość produktów (${basketLines(order).length || order.quantity} szt.): ${money(order.amount)}`,
     `Dostawa: ${money(shipping)}`,
     `Razem do zapłaty: ${money(total)}`,
     `Odbiorca: ${recipient}`,
@@ -66,10 +67,13 @@ function instructions(order: Order, shipping: Prisma.Decimal, total: Prisma.Deci
 
 async function saveInstructions(tx: Prisma.TransactionClient, row: Order, shipping: Prisma.Decimal, total: Prisma.Decimal, details?: ConfirmationDetails) {
   const payment = resolvePayment(row, details);
-  const message = instructions(row, shipping, total, payment);
+  // The clock starts when the seller provides transfer details, including deferred orders.
+  const reservationDueAt=new Date(Date.now()+72*3600000);
+  const deadline=reservationDueAt.toLocaleString('pl-PL',{timeZone:'Europe/Warsaw'});
+  const message = instructions(row, shipping, total, payment)+'\nTermin rezerwacji do '+deadline+' (czas polski). Po tym czasie sprzedawca sprawdzi wpłatę przed ewentualnym anulowaniem.';
   const changed = await tx.order.updateMany({
     where: { id: row.id, status: row.status, paymentStatus: 'PENDING', paymentInstructionsCiphertext: null },
-    data: { status: 'CONFIRMED', paymentMethod: payment.method, shippingCost: shipping, totalAmount: total, paymentInstructionsCiphertext: encryptProfileValue(message) },
+    data: { reservationDueAt, status: 'CONFIRMED', paymentMethod: payment.method, shippingCost: shipping, totalAmount: total, paymentInstructionsCiphertext: encryptProfileValue(message) },
   });
   if (!changed.count) throw new OrderFlowError(409, 'order_state_changed');
   if (row.buyerId) await tx.message.create({ data: {
@@ -132,7 +136,7 @@ export async function updateOrder(id: string, actor: { id: string; role: string 
   if ('remind' in action) {
     const now=new Date();
     const cutoff=new Date(+now-86400000);
-    if (!row.paymentInstructionsCiphertext || row.paymentMethod==='arrange' || row.createdAt>cutoff) throw conflict();
+    if (!row.paymentInstructionsCiphertext || row.paymentMethod==='arrange' || row.createdAt>cutoff || (row.reservationDueAt && +row.reservationDueAt>+now+48*3600000)) throw conflict();
     const text='Zamówienie '+orderNumber(row)+' na '+money(row.totalAmount)+' oczekuje na potwierdzenie wpłaty. Jeśli płatność została już wykonana, nie ponawiaj przelewu. W razie pytań skontaktuj się ze sprzedawcą.';
     await prisma.$transaction(async tx=>{
       const claim=await tx.order.updateMany({where:{id:row.id,status:'CONFIRMED',paymentStatus:'PENDING',
@@ -198,7 +202,7 @@ export async function updateOrder(id: string, actor: { id: string; role: string 
   if (numbers.length) {
     if (row.shippingMethod === 'PICKUP' || row.paymentStatus !== 'PAID' ||
         !['CONFIRMED', 'SHIPPED'].includes(row.status) || (next && next !== 'SHIPPED')) throw conflict();
-    if (new Set(numbers).size !== numbers.length || numbers.length > Math.max(1, row.quantity)) {
+    if (new Set(numbers).size !== numbers.length || numbers.length > Math.max(1,parcelCount(row))) {
       throw new OrderFlowError(400, 'invalid_tracking_numbers');
     }
     const existing = trackingLinks(row).map(link => link.number);
@@ -224,7 +228,7 @@ export async function updateOrder(id: string, actor: { id: string; role: string 
       data: { status: next, markedShippedAt:next==='SHIPPED'?new Date():undefined, trackingNumber: 'tracking_number' in action ? action.tracking_number : undefined } });
     if (!changed.count) throw conflict();
     if (next === 'CANCELLED' && row.status !== next) {
-      await tx.item.update({ where: { id: row.itemId }, data: { quantity: { increment: row.quantity }, status: 'AVAILABLE' } });
+      await releaseStock(tx,row);
     }
     return tx.order.findUniqueOrThrow({ where: { id: row.id }, include: orderDetails });
   });

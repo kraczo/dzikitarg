@@ -89,7 +89,7 @@ export default function SellerProfile({studio, previewPortfolio}) {
     }
   });
 
-  const sellerName = studio ? studioName(studio.seller, portfolio) : sellerInfo?.display_name || sellerInfo?.full_name || sellerEmail;
+  const sellerName = studio ? studioName(studio.seller, portfolio) : sellerInfo?.display_name || sellerInfo?.full_name || 'Twórca';
   useSeoMeta({
     title: sellerName ? `${sellerName} – profil sprzedawcy` : 'Profil sprzedawcy',
     description: sellerName ? `Profil sprzedawcy ${sellerName} na dzikitarg.pl. Przeglądaj oferty i poznaj historię sprzedawcy.` : undefined,

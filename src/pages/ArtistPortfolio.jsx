@@ -38,6 +38,8 @@ export default function ArtistPortfolio() {
   const editing = previewOpen || !published || params.get('tryb') === 'edycja';
 
 
+  const offers=useQuery({queryKey:['myListings',user?.email],queryFn:()=>base44.entities.Item.filter({created_by:user.email}),enabled:!!user&&!portfolio});
+  const examples=(offers.data||[]).filter(i=>i.status==='available' && i.images?.length).slice(0,6);
   const [form, setForm] = useState({
     theme: 'studio', palette: 'clay',
     bio: '',
@@ -211,6 +213,9 @@ export default function ArtistPortfolio() {
       {/* EDIT MODE - show form */}
       {editing && (
         <div className="folio-editor px-4 py-6 space-y-6">
+          {!published && examples.length>0 && !form.bio && !form.images.length && <button className="underline" type="button" onClick={()=>setForm(prev=>({...prev,
+            bio:'W mojej pracowni znajdziesz m.in. '+examples.slice(0,3).map(i=>'„'+i.title+'”').join(', ')+'. Zapraszam do obejrzenia moich prac.',
+            images:[...new Set(examples.map(i=>i.images[0]))]}))}>Przygotuj szkic pracowni z moich ofert</button>}
           {!portfolio && paymentConfig?.portfolioFeeWaived && <p>Obecnie możesz bezpłatnie utworzyć i opublikować portfolio.</p>}
           {!published && <p>Dodaj opis pracowni lub co najmniej jedno zdjęcie, a następnie wybierz „Opublikuj pracownię”.</p>}
           {published && !canPublish && <p role="status">Aby zapisać zmiany, pozostaw opis lub co najmniej jedno zdjęcie pracowni.</p>}

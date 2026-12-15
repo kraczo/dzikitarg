@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Watch from '@/components/profile/Watch';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Heart, Gavel, Users, Star, Clock } from 'lucide-react';
@@ -32,7 +33,7 @@ export default function Favorites() {
 
   const { data: allItems = [] } = useQuery({
     queryKey: ['allItemsForFavs'],
-    queryFn: () => base44.entities.Item.list('-created_date', 200),
+    queryFn: () => base44.entities.Item.list('-created_date', 1000),
     enabled: !!user
   });
 
@@ -97,6 +98,7 @@ export default function Favorites() {
       </header>
 
       <main className="px-4 py-4">
+        {prototypeSite && <Watch user={user} items={allItems} ids={favItemIds}/>}
         {prototypeSite && tab === 'lists' && <InspirationLists key={user.id} user={user}/>}
         <FavoriteGrid key={'favorites-' + user.id} tab={tab} user={user} items={allItems} favorites={favorites}
           counts={favoritesCountMap} auctions={auctionMap}/>

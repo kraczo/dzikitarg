@@ -1,3 +1,4 @@
+import {scoreOffer} from '../../../server/offerQuality';
 import React, {useMemo} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {base44} from '@/api/base44Client';
@@ -27,7 +28,24 @@ export default function OfferDetails({data,images,change,price,type,itemId,varia
     const Control=lines?'textarea':'input';
     return <label className="offer-field">{label}<Control value={d[key]||''} maxLength={max} rows={lines} placeholder={placeholder} onChange={e=>set(key,e.target.value)}/></label>;
   }
+  const quality=scoreOffer({...data,images});
+  const measures=(data.description||'').match(/\b\d+(?:[.,]\d+)?(?:\s*[-–x×]\s*\d+(?:[.,]\d+)?){0,2}\s*(?:cm|mm|ml|l|m)\b/gi);
+  const dimensions=[...new Set(measures)].slice(0,4).join(', ').slice(0,120);
+  const clean=(data.description||'').trim().replace(/[ \t]+/g,' ').replace(/ +([,.!])/g,'$1').replace(/^\p{L}/u,c=>c.toLocaleUpperCase('pl'));
   return <div className="craft-fields">
+    <details className="offer-extra"><summary>Jakość oferty · {quality.score}/100</summary>
+      <progress value={quality.score} max="100" aria-label="Kompletność oferty"/>
+      {quality.tips.map(t=><p className="offer-note" key={t}>{t}</p>)}
+      {!quality.tips.length && <p>Wszystkie elementy gotowe.</p>}
+    </details>
+    {dimensions && !d.dimensions && <button className="underline" type="button" onClick={()=>set('dimensions',dimensions)}>Użyj wymiarów z opisu · {dimensions}</button>}
+    {clean && clean!==data.description && <details><summary>Uporządkuj pisownię i odstępy</summary><p>{clean}</p><button type="button" onClick={()=>change('description',clean)}>Zastosuj poprawki</button></details>}
+    {type==='listing' && <label className="offer-field">Wspólna wysyłka
+      <select value={d.bundleLimit||1} onChange={e=>set('bundleLimit',Number(e.target.value))}>
+        <option value="1">Wysyłam osobno</option>
+        {[2,3,4,5,6,8,10].map(n=><option key={n} value={n}>Do {n} różnych prac w paczce</option>)}
+      </select><span className="offer-note">Włącz dla prac, które możesz bezpiecznie łączyć w tym samym gabarycie i terminie wysyłki. Obowiązuje najmniejszy wybrany limit.</span>
+    </label>}
     {sameTitle && <p role="status">W katalogu jest już taki tytuł. Wyróżnij swoją pracę kolorem, wzorem lub wymiarem.</p>}
     {near && <p role="status">Opis jest bardzo podobny do innej oferty. Opowiedz, co odróżnia ten egzemplarz.</p>}
     {enabled && query.isError && <p className="offer-note">Nie udało się porównać opisów z katalogiem.</p>}

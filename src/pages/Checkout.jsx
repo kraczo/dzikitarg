@@ -1,3 +1,5 @@
+import {cartQuery} from '@/components/item/Basket';
+import {readCart,writeCart,resolveCart,compatible,parcels} from '@/lib/basket';
 import DeliveryAddressFields from '@/components/DeliveryAddressFields';
 import { formatGrosz, tariffs, effectiveSize } from '../../server/shipping';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -32,10 +34,11 @@ export default function Checkout() {
   const params = new URLSearchParams(useLocation().search);
   const itemId = params.get('id');
   const requestedSize = params.get('rozmiar') || '';
-  return <OrderForm key={JSON.stringify([itemId, requestedSize])} itemId={itemId} requestedSize={requestedSize}/>;
+  const cart=params.get('koszyk');
+  return <OrderForm cart={cart} key={JSON.stringify([itemId, requestedSize,cart])} itemId={itemId} requestedSize={requestedSize}/>;
 }
 
-function OrderForm({ itemId, requestedSize }) {
+function OrderForm({ itemId, requestedSize,cart }) {
   useNoIndex();
   const navigate = useNavigate();
   const {state} = useLocation();
@@ -86,9 +89,16 @@ function OrderForm({ itemId, requestedSize }) {
   const fees = { ...tariffs[size], pickup: 0 };
   const deliveries = shippingMethods.filter(method => fees[method.id] !== null);
   const shippingMethod = deliveries.find(method => method.id === preferredShipping)?.id ?? deliveries[0].id;
-  const deliveryFee = fees[shippingMethod] * quantity;
-  const total = Math.round(unitPrice * 100) * quantity + deliveryFee;
-  const quote = { ...(variant && {variant_size:variant.size}), checkout_key: checkoutKey, total_grosz: total };
+  const group=useQuery({...cartQuery,enabled:!!cart && !receipt});
+  let rows=[];
+  try{const parsed=JSON.parse(cart);if(Array.isArray(parsed)&&parsed.length<=10&&parsed.every(r=>typeof r?.id==='string' && (!r.size||typeof r.size==='string')))rows=parsed}catch{/* invalid cart link */}
+  const lines=resolveCart(rows,group.data||[]);
+  const multi=lines.length>1;
+  const parcelCount=receipt?.parcels ?? (multi?parcels([item||{},...lines.slice(1)]):quantity);
+  const deliveryFee = fees[shippingMethod] * parcelCount;
+  const subtotal=Math.round(unitPrice*100)*quantity+lines.slice(1).reduce((n,x)=>n+Math.round(x.price*100),0);
+  const total = subtotal + deliveryFee;
+  const quote = { ...(multi && {extras:rows.slice(1).map(({id,size})=>({id,size}))}), ...(variant && {variant_size:variant.size}), checkout_key: checkoutKey, total_grosz: total };
   const availableMethods = paymentMethods.filter(method => item?.available_payment_methods?.includes(method.id));
   const selectedMethod = availableMethods.find(method => method.id === preferredMethod) ?? availableMethods[0];
   const paymentMethod = selectedMethod?.id ?? 'arrange';
@@ -148,15 +158,20 @@ function OrderForm({ itemId, requestedSize }) {
       });
     },
     onError: error => {
-      if (['payment_method_unavailable','checkout_quote_changed'].includes(error.message)) refetch();
+      if (['payment_method_unavailable','checkout_quote_changed','item_unavailable'].includes(error.message)){refetch();if(cart)group.refetch()}
     },
     onSuccess: result => {
-      if (result.checkout_url) { window.location.assign(result.checkout_url); return; }
-      setReceipt(result);
-      window.dispatchEvent(new CustomEvent('dzikitarg:purchase', { detail: {
+      queryClient.invalidateQueries({queryKey:cartQuery.queryKey});
+      if(cart)writeCart(readCart().filter(x=>!rows.some(r=>r.id===x.id && r.size===x.size)));
+      let sent=false;
+      const proceed=result.checkout_url ? ()=>{if(!sent){sent=true;window.location.assign(result.checkout_url)}} : undefined;
+      const immediate=window.dispatchEvent(new CustomEvent('dzikitarg:purchase', { cancelable:true, detail: {
+        proceed,items:result.basket?.map(({item_id,price,quantity})=>({item_id,price,quantity})),
         transaction_id: result.id, item_id: result.item_id, quantity: result.quantity,
         value: result.amount, shipping: result.shipping_cost,
       } }));
+      if(proceed){if(immediate)proceed();else window.setTimeout(proceed,800);return}
+      setReceipt(result);
       if (isGuest) setGuestEmailSent(result.email_sent);
       queryClient.invalidateQueries({ queryKey: ['item', itemId] });
       queryClient.invalidateQueries({ queryKey: ['items'] });
@@ -204,8 +219,10 @@ function OrderForm({ itemId, requestedSize }) {
     </section>;
   }
 
+  if(cart && !receipt && group.isPending)return <p>Sprawdzamy koszyk…</p>;
+  if(cart && !receipt && (!rows.length || rows[0].id!==item.id || lines.some(i=>i.missing || !compatible(item,i))))return <p role="alert">Zawartość koszyka uległa zmianie. <Link to="/koszyk">Sprawdź koszyk</Link></p>;
   const orderedQty = receipt?.quantity ?? quantity;
-  const goods = receipt ? Math.round(receipt.amount * 100) : Math.round(unitPrice * 100) * quantity;
+  const goods = receipt ? Math.round(receipt.amount * 100) : subtotal;
   const delivery = receipt?.shipping_method ?? shippingMethod;
   const chargedFee = receipt ? Math.round(receipt.shipping_cost * 100) : deliveryFee;
   const destination = receipt ? [receipt.shipping_address, [receipt.shipping_postal, receipt.shipping_city].filter(Boolean).join(' ')] : [formData.address, [formData.postal, formData.city].filter(Boolean).join(' ')];
@@ -214,15 +231,16 @@ function OrderForm({ itemId, requestedSize }) {
   const summary = <section className="checkout-summary">
     <h2>Podsumowanie zamówienia</h2>
     <p>{item.title}</p>
+    {multi && (receipt?.basket||lines).slice(1).map(i=><p key={i.item_id||i.id}>+ {i.title} {i.size} · {formatGrosz(i.price*100)}</p>)}
     <dl>
       {(receipt?.variant_size || variant?.size) && <div><dt>Rozmiar</dt><dd>{receipt?.variant_size || variant.size}</dd></div>}
-      <div><dt>Wartość produktów</dt><dd>{orderedQty} × {formatGrosz(receipt ? goods / orderedQty : Math.round(unitPrice * 100))} = {formatGrosz(goods)}</dd></div>
+      <div><dt>Wartość produktów</dt><dd>{multi?'Liczba prac · '+lines.length+' · ':orderedQty+' × '+formatGrosz(receipt ? goods / orderedQty : Math.round(unitPrice * 100))+' = '}{formatGrosz(goods)}</dd></div>
       <div><dt>Sposób dostawy</dt><dd>{shippingMethods.find(method => method.id === delivery).label}</dd></div>
       {delivery === 'courier' && destination[0] && <div><dt>Adres dostawy</dt><dd>{destination.filter(Boolean).join(', ')}</dd></div>}
       {delivery === 'paczkomat' && locker && <div><dt>Kod punktu InPost</dt><dd>{locker}<span className="block">{receipt?.pickup_point_address ?? formData.pickupPointAddress}</span></dd></div>}
-      {delivery !== 'pickup' && orderedQty > 1 && <div><dt>Liczba paczek</dt><dd>{orderedQty} (po jednej na sztukę)</dd></div>}
+      {delivery !== 'pickup' && (orderedQty > 1 || multi) && <div><dt>Liczba paczek</dt><dd>{parcelCount}</dd></div>}
       <div><dt>Koszt dostawy</dt><dd>{formatGrosz(chargedFee)}</dd></div>
-      {delivery !== 'pickup' && <div><dt>Gabaryt InPost</dt><dd>{receipt?.shipping_size ?? size} · {orderedQty} × {formatGrosz(receipt ? chargedFee / orderedQty : fees[delivery])}</dd></div>}
+      {delivery !== 'pickup' && <div><dt>Gabaryt InPost</dt><dd>{receipt?.shipping_size ?? size} · {parcelCount} × {formatGrosz(receipt ? chargedFee / parcelCount : fees[delivery])}</dd></div>}
       <div><dt>Razem do zapłaty</dt><dd><strong>{formatGrosz(receipt ? Math.round(receipt.total_amount * 100) : total)}</strong></dd></div>
       <div><dt>Metoda płatności</dt><dd>{paidBy}</dd></div>
     </dl>
@@ -290,6 +308,8 @@ function OrderForm({ itemId, requestedSize }) {
         </div>
       </header>
 
+      {multi && <div className="p-4"><Link to="/koszyk" className="underline">Edytuj koszyk</Link>
+        {lines.slice(1).map(i=><p key={i.id}>{i.title} {i.size} · {formatGrosz(i.price*100)}</p>)}</div>}
       {/* Item Summary */}
       <div className="px-4 py-4">
         <div className="bg-[#2d2a26] rounded-xl p-4 flex gap-4">
@@ -310,7 +330,7 @@ function OrderForm({ itemId, requestedSize }) {
       <form className="px-4 space-y-4" onSubmit={event => { event.preventDefault(); if (!needsSize && !sendRequest.isPending) sendRequest.mutate(); }}>
         {variants.length > 0 && <SizePicker variants={variants} value={variant?.size || ''} onChange={setSizeChoice}/>}
         {needsSize && sizeChoice && <p role="alert">Wybrany rozmiar jest już niedostępny. <Link to={returnHref}>Wróć do oferty</Link></p>}
-        {item.quantity > 1 && <div>
+        {!multi && item.quantity > 1 && <div>
           <Label htmlFor="quantity" className="text-[#8b8580] text-sm">Liczba sztuk (dostępnych: {item.quantity})</Label>
           <Input id="quantity" required type="number" min="1" max={Math.min(100, item.quantity)} step="1" value={quantity || ''}
             onChange={e => setQuantity(Number(e.target.value))}
@@ -350,7 +370,7 @@ function OrderForm({ itemId, requestedSize }) {
                   <div className="flex items-center gap-2">
                     <p className="font-semibold text-[#f5f0e8] text-sm">{method.label}</p>
                     {(
-                      <span className="text-xs font-bold text-[#c4a77d]">{formatGrosz(fees[method.id] * quantity)}</span>
+                      <span className="text-xs font-bold text-[#c4a77d]">{formatGrosz(fees[method.id] * parcelCount)}</span>
                     )}
                   </div>
                   <p className="text-xs text-[#8b8580]">{method.desc}</p>

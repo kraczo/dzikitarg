@@ -13,7 +13,7 @@ function mediaId(photo) {
   }
 }
 
-export default function OfferSuggestion({ photos, autoPhotos, categories, data, setData }) {
+export default function OfferSuggestion({ applyTags, photos, autoPhotos, categories, data, setData }) {
   const [requested, setRequested] = React.useState(false);
   const [dismissed, setDismissed] = React.useState(false);
   const ids = [...new Set(photos.map(mediaId).filter(Boolean))];
@@ -66,15 +66,19 @@ export default function OfferSuggestion({ photos, autoPhotos, categories, data, 
   if (!suggestion) return panel(<button className="offer-primary" type="button" onClick={()=>setRequested(true)}>Wygeneruj podpowiedź ze zdjęcia</button>);
   if (!suggestion.title && !suggestion.description && !group) return panel(<p>Nie udało się rozpoznać przedmiotu. Wpisz szczegóły poniżej.</p>);
   const fields = additions(data);
-  if (!Object.keys(fields).length) return null;
+  const replace=Boolean(data.description && suggestion.description && data.description!==suggestion.description);
+  if (!Object.keys(fields).length && !replace && !suggestion.phrases?.length) return null;
   return panel(<>
     {suggestion.phrases?.length>0 && <p>Jak kupujący może szukać tej pracy? {suggestion.phrases.filter(Boolean).join(' · ')}</p>}
+    {applyTags && suggestion.phrases?.length>0 && <button type="button" onClick={()=>applyTags(suggestion.phrases.filter(Boolean))}>Dodaj proponowane tagi</button>}
+    {replace && <details><summary>Porównaj z opisem ze zdjęcia</summary><p>{suggestion.description}</p>
+      <button type="button" onClick={()=>setData(prev=>({...prev,description:suggestion.description}))}>Zastąp obecny opis</button></details>}
     {fields.workshop && <details><summary>Opisy zdjęć do sprawdzenia</summary>{fields.workshop.photos.filter(p=>photos.includes(p.src)).map(p=><p key={p.src}>{photos.indexOf(p.src)+1}. {p.alt}</p>)}</details>}
     {fields.title && <p>{fields.title}</p>}
     {fields.description && <p>{fields.description}</p>}
     {(fields.category || fields.subcategory) && <p>Kategoria: {group.label}{sub && ' › ' + sub.label}</p>}
     <div className="offer-actions">
-      <button className="offer-primary" type="button" onClick={()=>{
+      <button disabled={!Object.keys(fields).length} className="offer-primary" type="button" onClick={()=>{
         setData(current => ({...current, ...additions(current)}));
         setDismissed(true);
       }}>Uzupełnij puste pola</button>

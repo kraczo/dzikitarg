@@ -27,6 +27,7 @@ import { emptyWorkshop, workshopForImages } from '@/lib/workshop';
 
 const emptyFields = {
   workshop: emptyWorkshop,
+  series: null,
   title: '',
   description: '',
   price: '',
@@ -154,6 +155,8 @@ function CreateForm({ source, session, account }) {
       const item = await base44.entities.Item.create({
         ...(prototypeSite ? {workshop:workshopForImages(formData.workshop,images)} : {}),
         ...(prototypeSite && type === 'listing' && supportsSizes(formData.subcategory) ? {size_variants:formVariants(formData)} : {}),
+        ...(prototypeSite && config.data?.portfolioFeeWaived && formData.series && type==='listing' && !formData.size_variants?.length && images.length>=2 && images.length<=10 && {series:images.map((image,index)=>({image,
+          title:index?formData.series[image]?.title:formData.title,price:Number(index?formData.series[image]?.price:formData.price)}))}),
         title: formData.title,
         description: formData.description,
         price: type === 'auction' ? parseFloat(formData.startingPrice) : parseFloat(formData.price),
@@ -196,10 +199,10 @@ function CreateForm({ source, session, account }) {
     },
     onSuccess: (item) => {
       session?.complete();
-      for (const key of ['myListings', 'items', 'sellerItems', 'studioDirectory']) {
+      for (const key of ['myListings', 'items', 'sellerItems', 'studioDirectory','sellerBilling','cart-catalog']) {
         client.invalidateQueries({ queryKey: [key] });
       }
-      navigate(productPath(item), { replace: true });
+      navigate(formData.series && type==='listing' ? '/Profile' : productPath(item), { replace: true });
     },
     onError: (error) => {
       if (error.message === 'listing_limit_reached') billing.refetch();
@@ -327,7 +330,7 @@ function CreateForm({ source, session, account }) {
 
   </>;
 
-  if (prototypeSite) return <WorkshopOfferForm account={account} draftSaved={session.saved} data={formData} setData={setFormData} type={type} setType={setType}
+  if (prototypeSite) return <WorkshopOfferForm allowSeries={config.data?.portfolioFeeWaived} applyTags={phrases=>setTags(old=>[...new Set([...old,...phrases])].slice(0,10))} account={account} draftSaved={session.saved} data={formData} setData={setFormData} type={type} setType={setType}
     images={images} setImages={setImages} upload={uploadPhoto} categories={categoryOptions}
     busy={uploading} setBusy={setUploading} accepted={sellerTermsAccepted} setAccepted={setSellerTermsAccepted}
     publication={publication} publish={createItem.mutate} pending={createItem.isPending} publishError={createItem.isError}>

@@ -61,7 +61,21 @@ const entityNames = ['User', 'Item', 'Auction', 'Bid', 'LiveAuction', 'ChatMessa
 const entities = Object.fromEntries(entityNames.map(name => [name, entityClient(name)]));
 async function uploadFile({ file, private: isPrivate = false }) { const form = new FormData(); form.append('file', file); return api(`/api/uploads${isPrivate ? '?private=1' : ''}`, { method: 'POST', body: form }); }
 
+function reportMetric(kind,id){
+  try{
+    if(!id || location.hostname!=='dzikitarg.pl' || localStorage.getItem('dzikitarg.googleAnalyticsConsent.v2')!=='granted')return;
+    api('/api/studio-metrics',{method:'POST',keepalive:true,body:JSON.stringify({kind,id})},false).catch(()=>{});
+  }catch{/* analytics is optional */}
+}
+window.addEventListener('dzikitarg:metric',({detail})=>{
+  if(['view_item','view_studio','add_to_cart'].includes(detail?.kind))reportMetric(detail.kind,detail.item_id);
+});
+window.addEventListener('dzikitarg:begin_checkout',({detail})=>reportMetric('begin_checkout',detail?.item_id));
+
 export const base44 = {
+  performance:days=>api('/api/workshop/performance?days='+days),
+  watch:()=>api('/api/workshop/watch'),
+  saveWatch:data=>api('/api/workshop/watch',{method:'POST',body:JSON.stringify(data)}),
   adminOrders: {list: filters => api('/api/admin/orders?' + new URLSearchParams(filters))},
   aiUsage: {summary: () => api('/api/admin/ai-usage')},
   offerSuggestions: {
@@ -86,7 +100,7 @@ export const base44 = {
   studios: { list: () => api('/api/studios') },
   auth: {
     async me() { return (await api('/api/auth/me')).user; },
-    register: ({ email, password }) => api('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) }),
+    register: ({ email, password, invite }) => api('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password, invite }) }),
     loginViaEmailPassword: (email, password) => api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
     verifyOtp: ({ email, otpCode }) => api('/api/auth/email/verify', { method: 'POST', body: JSON.stringify({ email, code: otpCode }) }),
     resendOtp: email => api('/api/auth/email/resend', { method: 'POST', body: JSON.stringify({ email }) }),

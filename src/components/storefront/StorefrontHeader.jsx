@@ -1,3 +1,5 @@
+import {CartLink} from '../item/Basket';
+import {Suggestions} from './Discovery';
 import { catalogHref } from '../../../server/catalogSeo';
 import { Utensils, Armchair, Shirt, Notebook, Baby } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
@@ -24,7 +26,7 @@ const themeLabels = {
 const icons = { handmade_ceramics: Coffee, handmade_lighting: Lamp, handmade_paintings: Image,
   handmade_jewelry: Gem, handmade_home: House, handmade_other: Package, handmade_kitchen: Utensils, handmade_furniture: Armchair, handmade_fashion: Shirt, handmade_paper: Notebook, handmade_children: Baby };
 
-export default function StorefrontHeader({ user, query, searchInputRef, onSearch, onPick, directoryLink = '/pracownie/', homeUrl, homeState, onOpenBrowseLink }) {
+export default function StorefrontHeader({ catalog, user, query, searchInputRef, onSearch, onPick, directoryLink = '/pracownie/', homeUrl, homeState, onOpenBrowseLink }) {
   const {state} = useLocation();
   const { theme, toggle: toggleTheme } = useTheme();
   const { language } = useLanguage();
@@ -53,12 +55,13 @@ export default function StorefrontHeader({ user, query, searchInputRef, onSearch
   }
   const category = categories.find(c => c.name === open);
   return <header className="market-head" ref={header} onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close(); }}
-    onPointerLeave={e => { if (e.pointerType === 'mouse' && !pinned) close(); }}>
+    onPointerLeave={e => { if (e.pointerType === 'mouse' && open!=='results' && !pinned) close(); }}>
     <div className="mast frame">
       <button id="menu-glowne" aria-label="Menu" aria-expanded={open === 'menu'} onClick={e => toggle('menu', e.currentTarget)}><Menu /></button>
       <Link className="brand-name" to={returnUrl} state={returnState} onClick={close}><BrandLogo/></Link>
       <form role="search" onSubmit={e => { e.preventDefault(); close(); onSearch(text.trim(), e.currentTarget.querySelector('button')); }}>
-        <Search size={19}/><input ref={searchInputRef} type="search" aria-label="Szukaj rękodzieła" placeholder="Czego szukasz?" value={text} onChange={e => setText(e.target.value)}/><button id="szukaj-rekodziela" type="submit">Szukaj</button>
+        <Search size={19}/><input ref={searchInputRef} type="search" aria-label="Szukaj rękodzieła" placeholder="Czego szukasz?" value={text} autoComplete="off" onFocus={()=>setOpen("results")} onChange={e => {setText(e.target.value); setOpen("results");setPinned(true)}}/><button id="szukaj-rekodziela" type="submit">Szukaj</button>
+        {open==='results' && <Suggestions catalog={catalog} text={text} close={close}/>}
       </form>
       {user ? <div className="account-control">
         <button type="button" className="account-trigger" aria-expanded={open === 'account'} aria-controls="header-account-menu"
@@ -80,7 +83,7 @@ export default function StorefrontHeader({ user, query, searchInputRef, onSearch
     </div>
     <nav className="category-bar frame" aria-label="Pracownie i kategorie">
       <NavLink id="menu-pracownie" className="studios-link" to={directoryLink} state={state} end onClick={e=>{close();onOpenBrowseLink?.(e);}} onFocus={close}
-        onPointerEnter={e => { if (e.pointerType === 'mouse' && !pinned) close(); }}><Store aria-hidden="true"/>Pracownie</NavLink>
+        onPointerEnter={e => { if (e.pointerType === 'mouse' && open!=='results' && !pinned) close(); }}><Store aria-hidden="true"/>Pracownie</NavLink>
       {categories.map(c => {
       const Icon = icons[c.id];
       const id = 'kategoria-' + c.id;
@@ -102,5 +105,6 @@ export default function StorefrontHeader({ user, query, searchInputRef, onSearch
     {open === 'menu' && <div className="drop"><nav className="frame menu-links" aria-label="Nawigacja" onClick={close}>
       <Link to={returnUrl} state={returnState}>Strona główna</Link><NavLink to={directoryLink} state={state} onClick={e=>onOpenBrowseLink?.(e, header.current.querySelector('#menu-glowne'))} end>Pracownie</NavLink><Link to="/poradniki/">Poradniki</Link>{collections.filter(c=>!c.path || c.id==='prezenty').map(c=><Link key={c.id} to={catalogHref(new URLSearchParams({kolekcja:c.id}))} onClick={e=>onOpenBrowseLink?.(e, header.current.querySelector('#menu-glowne'))}>{c.name}</Link>)}<Link to="/Favorites">Ulubione</Link><Link to="/ForCreators">Dla twórców</Link><Link to="/Help">Pomoc</Link>
     </nav></div>}
+    <CartLink/>
   </header>;
 }

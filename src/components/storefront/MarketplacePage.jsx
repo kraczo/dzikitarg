@@ -12,7 +12,7 @@ import './subpages.css';
 import './interiors.css';
 
 const titles = {
-  ...readingTitles, Knowledge:'Poradniki', Cennik:'Cennik', Inspirations:'Lista inspiracji', ForCreators:'Dla twórców', About:'O nas', Search:'Wyszukiwanie', Favorites:'Ulubione',
+  Basket:'Koszyk', ...readingTitles, Knowledge:'Poradniki', Cennik:'Cennik', Inspirations:'Lista inspiracji', ForCreators:'Dla twórców', About:'O nas', Search:'Wyszukiwanie', Favorites:'Ulubione',
   Archive:'Archiwum', Profile:'Moje konto', EditProfile:'Edycja profilu', CreateItem:'Dodaj ofertę',
   EditItem:'Edycja oferty', Checkout:'Zamówienie', Messages:'Wiadomości', MyOrders:'Moje zakupy', MySales:'Moja sprzedaż',
   ArtistPortfolio:'Portfolio', Stats:'Statystyki', AdminPanel:'Panel administracyjny', Polecane:'Polecane',

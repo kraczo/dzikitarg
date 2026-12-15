@@ -62,7 +62,7 @@ export default function FollowedPeople({user, visible}) {
 
   return <div className="followed-people space-y-3">{rows.map(({email,follow},position)=>{
     const profile = profiles.find(p=>p.email===email);
-    const name = profile?.full_name || email;
+    const name = profile?.full_name || 'Twórca';
     const Identity = profile?.has_public_studio ? Link : 'div';
     const ratings = reviews.filter(r=>r.verified && r.seller_email===email);
     const average = ratings.length ? ratings.reduce((sum,r)=>sum+r.rating,0)/ratings.length : 0;

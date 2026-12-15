@@ -58,7 +58,7 @@ try {
  offers=offers.replace("from 'zod'",'from '+JSON.stringify(path.join(root,'node_modules/zod/index.js')));
  await fs.writeFile(path.join(dir,'offers.mjs'),offers);
  const {suggest}=await import(pathToFileURL(path.join(dir,'offers.mjs')));let calls=0;
- globalThis.fetch=async()=>{calls++;return {ok:true,json:async()=>({...event('real-call-'+calls),status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({title:'Chusta',description:'Test',categoryId:'handmade_fashion_scarves'})}]}]})}};
+ globalThis.fetch=async()=>{calls++;return {ok:true,json:async()=>({...event('real-call-'+calls),status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({title:'Chusta',description:'Test',categoryId:'handmade_fashion_scarves',phrases:['chusta'],alts:['Chusta na zdjęciu']})}]}]})}};
  await suggest(dir,['c111111111111111111111111'],'fixture');await suggest(dir,['c111111111111111111111111'],'fixture');
  assert.equal(calls,1);assert.equal((await prisma.$queryRaw`SELECT count(*)::int AS n FROM ai_usage_events`)[0].n,5);
  console.log('PASS offer integration: one provider call = one usage receipt; saved suggestion does not add usage');

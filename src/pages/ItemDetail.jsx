@@ -108,6 +108,9 @@ function ItemContent({ itemId }) {
     enabled: !!user && !!itemId
   });
 
+  useEffect(()=>{
+    if(item?.id) window.dispatchEvent(new CustomEvent('dzikitarg:metric',{detail:{kind:'view_item',item_id:item.id}}));
+  },[item?.id]);
   const toggleFavorite = useMutation({
     mutationFn: async () => {
       if (favorite) {
@@ -120,6 +123,7 @@ function ItemContent({ itemId }) {
       }
     },
     onSuccess: () => {
+      if(!favorite)window.dispatchEvent(new CustomEvent('dzikitarg:metric',{detail:{kind:'add_to_wishlist',item_id:itemId}}));
       queryClient.invalidateQueries(['favorite', itemId]);
       queryClient.invalidateQueries(['favorites']);
     }
@@ -554,7 +558,7 @@ function ItemContent({ itemId }) {
 
           {/* Seller */}
           <div className="bg-[#2d2a26] rounded-xl p-4">
-            <Link to={createPageUrl(`SellerProfile?email=${item.created_by}`)} className="flex items-center gap-4 mb-3">
+            <Link to={createPageUrl(`SellerProfile?email=${encodeURIComponent(item.created_by)}`)} className="flex items-center gap-4 mb-3">
               <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#c4a77d] to-[#8b7355] flex items-center justify-center overflow-hidden flex-shrink-0">
                 {sellerInfo?.avatar_url ? (
                   <img src={sellerInfo.avatar_url} alt="" className="w-full h-full object-cover" />

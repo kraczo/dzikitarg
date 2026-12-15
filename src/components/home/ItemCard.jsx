@@ -65,6 +65,7 @@ export default function ItemCard({ item, cardId, detailState, auction, isFavorit
       }
       if (nowLiked) {
         await base44.entities.Favorite.create({ item_id: item.id, user_email: user.email });
+        window.dispatchEvent(new CustomEvent('dzikitarg:metric',{detail:{kind:'add_to_wishlist',item_id:item.id}}));
       } else {
         const existing = await base44.entities.Favorite.filter({ item_id: item.id, user_email: user.email });
         if (existing.length > 0) {

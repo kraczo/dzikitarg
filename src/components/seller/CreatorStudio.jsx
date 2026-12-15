@@ -79,6 +79,9 @@ export default function CreatorStudio({studio, user, portfolio, items, loading, 
   const hero = images[0] || offerImages[0] || studio.seller?.avatar_url;
   const detail = (images.length ? images : offerImages).find(src=>src!==hero);
   const catalog = values=>navigate(catalogHref(new URLSearchParams(values)));
+  React.useEffect(()=>{
+    if(studio.seller?.id)window.dispatchEvent(new CustomEvent('dzikitarg:metric',{detail:{kind:'view_studio',item_id:studio.seller.id}}));
+  },[studio.seller?.id]);
   const own = Boolean(user?.email && user.email === studio.email);
   useLayoutEffect(()=>{
     if (!hash) return;

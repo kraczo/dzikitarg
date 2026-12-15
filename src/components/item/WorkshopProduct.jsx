@@ -1,3 +1,5 @@
+import {AddToCart} from './Basket';
+import {shippingFrom} from '@/lib/discovery';
 import { craftFacts } from '../../../server/productSeo';
 import { giftPages, matchesGift, productCategory, catalogHref } from '../../../server/catalogSeo';
 import { formatGrosz, tariffs, effectiveSize } from '../../../server/shipping';
@@ -108,6 +110,9 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
           {shippingLabel(item.workshop) && <p className="shipping-label">{shippingLabel(item.workshop)}</p>}
           {available && !isAuction && <div className="delivery-terms">
             <p>{fees.paczkomat !== null && 'Paczkomat ' + formatGrosz(fees.paczkomat) + ' · '}{fees.courier !== null && 'Kurier ' + formatGrosz(fees.courier) + ' · '}{size === 'pickup_only' ? 'Tylko odbiór osobisty' : 'Gabaryt ' + size + ' za sztukę'}</p>
+            {shippingFrom(item)!=null && <p><strong>Z wysyłką od {formatGrosz(Math.round((selected?.price ?? item.price)*100)+shippingFrom(item))}</strong></p>}
+            {!shippingLabel(item.workshop) && <p>Termin nadania do ustalenia z twórcą.</p>}
+            <p>Płatność · {item.available_payment_methods?.map(m=>({stripe:'Karta lub BLIK',blik:'BLIK na telefon',transfer:'Przelew bankowy'})[m]).join(' lub ') || 'Twórca prześle dane do wpłaty po zamówieniu'}</p>
             <p>Odbiór osobisty jest bezpłatny po uzgodnieniu ze sprzedawcą.</p>
           </div>}
           {isAuction && bid.auction && <div className="bid-details">
@@ -124,13 +129,14 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
           </div>
           <ProductListPicker key={item.id} item={item} user={user}/>
           {bid.error && <p role="alert">Nie udało się złożyć oferty. Sprawdź aktualną kwotę.</p>}
+          {available && !isAuction && user?.email!==item.created_by && <AddToCart item={item} size={selected?.size}/>}
           {available && item.negotiable && !isAuction && <button className="detail-link" onClick={negotiate}>Negocjuj cenę</button>}
           <div className="maker-mini">
             <MakerIdentity className="maker-identity" {...(studioLink ? {to:studioLink, state, 'aria-label':'Pracownia: ' + maker} : {})}>
               <span className="avatar">{seller?.avatar_url ? <img src={seller.avatar_url} alt=""/> : maker.charAt(0)}</span>
               <div><small>Twórca</small><strong>{maker}{studioLink && ' ↗'}</strong><span>{item.city}</span></div>
             </MakerIdentity>
-            {item.created_by && <button onClick={()=>contact(false)}>Zapytaj twórcę ↗</button>}
+            {item.created_by && <button onClick={()=>contact(false)}>Zapytaj twórcę o szczegóły lub personalizację ↗</button>}
           </div>
           {['care','packing'].map(key=>item.workshop?.[key] && <details key={key}><summary>{key==='care'?'Pielęgnacja':'Pakowanie'}</summary><p style={{whiteSpace:'pre-wrap'}}>{item.workshop[key]}</p></details>)}
           <details><summary>Wysyłka i płatności</summary><p>Sprawdź <Link to="/ShippingPayments">informacje o dostawie i metodach płatności</Link>.</p></details>

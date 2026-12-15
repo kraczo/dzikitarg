@@ -34,7 +34,7 @@ export const publicListing = {
 } as const;
 export const cardSelect = {
   id:true, legacyId:true, title:true, images:true, price:true, category:true, subcategory:true,
-  sizeVariants:true, updatedAt:true,
+  sizeVariants:true, updatedAt:true, sellerId:true,
 } as const;
 export function getCatalog() {
   return prisma.item.findMany({where:publicListing, select:cardSelect, orderBy:[{createdAt:'desc'}, {id:'asc'}]});
