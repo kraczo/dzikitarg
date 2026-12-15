@@ -186,7 +186,7 @@ const infoPages:Record<string,[string,string]> = {
   '/ShippingPayments':['Wysyłka i płatności','Sprawdź cenę dostawy i termin realizacji na stronie przedmiotu. Dostępne metody zależą od oferty i sprzedawcy.'],
   '/ReturnsComplaints':['Zwroty i reklamacje','W sprawie zwrotu lub reklamacji skontaktuj się ze sprzedawcą. Przed zakupem sprawdź zasady dotyczące wybranego przedmiotu.'],
 };
-const appRoute = /^\/(login|register|forgot-password|reset-password|ResetPassword|Archive|Checkout|CreateItem|EditItem|EditProfile|Favorites|LiveStream|MyOrders|MySales|Profile|Search|Messages|SellerProfile|ArtistPortfolio(?:\/podglad)?|Cennik|Terms|Stats|CookiePolicy|SellerTerms|PrivacyPolicy|Polecane|dashboard\/admin|inspiracje\/[^/]+)\/?$/i;
+const appRoute = /^\/(login|register|forgot-password|reset-password|ResetPassword|Archive|koszyk|Checkout|CreateItem|EditItem|EditProfile|Favorites|LiveStream|MyOrders|MySales|Profile|Search|Messages|SellerProfile|ArtistPortfolio(?:\/podglad)?|Cennik|Terms|Stats|CookiePolicy|SellerTerms|PrivacyPolicy|Polecane|dashboard\/admin|inspiracje\/[^/]+)\/?$/i;
 
 export function catalogRenderer(file:string) {
   const template = readFileSync(file,'utf8');

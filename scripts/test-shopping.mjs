@@ -50,6 +50,11 @@ const get = async (name, headers, filter = {}) =>
     await call('/api/entities/' + name + '?limit=1000&filter=' + encodeURIComponent(JSON.stringify(filter)), headers)
   ).json();
 try {
+  for (const url of ['/koszyk', '/koszyk/']) {
+    const page = await app.inject({ url, headers: { host: 'dzikitarg.pl' } });
+    assert.equal(page.statusCode, 200);
+    assert.match(page.headers['x-robots-tag'], /noindex/);
+  }
   const maker = await person('Maker'),
     buyer = await person('Buyer'),
     other = await person('Other');
