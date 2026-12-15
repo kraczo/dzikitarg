@@ -1,25 +1,28 @@
 import React, { useState } from 'react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Palette, Loader2 } from 'lucide-react';
+import BillingConsent from './BillingConsent';
 import { base44 } from '@/api/base44Client';
 
 export default function PortfolioPayModal({ open, onOpenChange, onSuccess }) {
+  const [consent,setConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const handleConfirm = async () => {
     setLoading(true); setError('');
     try {
-      const { url } = await base44.payments.checkout({ kind: 'portfolio' });
+      const { url } = await base44.payments.checkout({ kind: 'portfolio', expected_grosz:2900, immediate:consent });
       window.location.assign(url);
     } catch (err) {
-      setError(err.message === 'stripe_unavailable' || err.message === 'stripe_price_unavailable' ? 'Płatności Stripe nie są jeszcze skonfigurowane na stagingu.' : 'Nie udało się rozpocząć płatności.');
+      setError(err.message === 'stripe_unavailable' || err.message === 'stripe_price_unavailable' ? 'Płatności online są chwilowo niedostępne.' : 'Nie udało się rozpocząć płatności.');
       setLoading(false);
     }
   };
 
   const handleClose = () => {
     setError('');
+    setConsent(false);
     onOpenChange(false);
   };
 
@@ -45,11 +48,12 @@ export default function PortfolioPayModal({ open, onOpenChange, onSuccess }) {
             <p className="text-xs text-[#8b8580] text-center">
               Portfolio zostanie aktywowane automatycznie po potwierdzeniu płatności przez Stripe.
             </p>
+            <BillingConsent checked={consent} onChange={setConsent}/>
             {error && <p className="text-xs text-[#c23a3a] text-center">{error}</p>}
 
             <button
               onClick={handleConfirm}
-              disabled={loading}
+              disabled={loading || !consent}
               className="w-full py-3 rounded-xl bg-[#c4a77d] text-[#1a1a1a] font-bold text-base hover:bg-[#d4b78d] transition-colors disabled:opacity-50 flex justify-center items-center gap-2"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />} Przejdź do bezpiecznej płatności

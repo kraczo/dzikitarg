@@ -14,6 +14,7 @@ import { useNoIndex } from '@/lib/useSeoMeta';
 import { compressImage } from '@/lib/compressImage';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import SeoTab from '../components/admin/SeoTab';
 import ActivityTab from '../components/admin/ActivityTab';
 import BannersTab from '../components/admin/BannersTab';
 import PromoCodesTab from '../components/admin/PromoCodesTab';
@@ -32,7 +33,7 @@ export default function AdminPanel() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab');
-  const currentTab = ['users', 'orders', 'ai', 'activity', 'items', 'payments', 'images', 'banners', 'codes'].includes(tab) ? tab : 'users';
+  const currentTab = ['users', 'orders', 'ai', 'seo', 'activity', 'items', 'payments', 'images', 'banners', 'codes'].includes(tab) ? tab : 'users';
   const queryClient = useQueryClient();
   const [sorts,setSorts] = useState({users:'-created_date',items:'-created_date',payments:'-created_date'});
   const setSort=value=>setSorts(s=>({...s,[currentTab]:value}));
@@ -258,6 +259,7 @@ export default function AdminPanel() {
               <Users className="w-4 h-4 mr-1" />
               Użytkownicy
             </TabsTrigger>
+            <TabsTrigger value="seo" className="flex-1 data-[state=active]:bg-[#c4a77d] data-[state=active]:text-[#1a1a1a]">SEO i AI</TabsTrigger>
             <TabsTrigger value="activity" className="flex-1 data-[state=active]:bg-[#c4a77d] data-[state=active]:text-[#1a1a1a]">
               <Activity className="w-4 h-4 mr-1" />
               Aktywność
@@ -294,6 +296,7 @@ export default function AdminPanel() {
           {['users','items','payments'].includes(currentTab) && <AdminSort value={sorts[currentTab]} onChange={setSort} count={currentTab==='users'}/>}
           <TabsContent value="orders"><AdminOrdersTab /></TabsContent>
           <TabsContent value="ai"><AiUsageTab /></TabsContent>
+          <TabsContent value="seo"><SeoTab /></TabsContent>
           <TabsContent value="activity"><ActivityTab /></TabsContent>
 
           <TabsContent value="users" className="space-y-2">

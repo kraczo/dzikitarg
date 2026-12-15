@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { feesApply } from './tariff.js';
 import { z } from 'zod';
 
 const envSchema = z.object({
@@ -16,10 +17,10 @@ const envSchema = z.object({
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
 });
 
-export const portfolioFeeWaived = process.env.PORTFOLIO_FEE_WAIVED === 'true';
+export const portfolioFeeWaived = () => !feesApply();
 
 export function canCreatePortfolio(user: {portfolioActive: boolean; role: string}) {
-  return portfolioFeeWaived || user.portfolioActive || user.role === 'ADMIN';
+  return portfolioFeeWaived() || user.portfolioActive || user.role === 'ADMIN';
 }
 
 export type AppConfig = z.infer<typeof envSchema>;

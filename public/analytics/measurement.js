@@ -20,8 +20,10 @@
     } catch { return null; }
   }
   function gtag() { window.dataLayer.push(arguments); }
+  let landingMeasured=false;
   function publicPath() {
     const path = location.pathname;
+    if (window.dzikiCatalogPaths?.has(path)) return path;
     if (/^\/(produkt|pracownia)\/[a-z\d-]+\/?$/.test(path)) return path;
     if (/^\/(Search|Polecane|ForCreators|Archive|pracownie|About|Help|Terms|SellerTerms|CookiePolicy|PrivacyPolicy|ShippingPayments|ReturnsComplaints)?\/?$/i.test(path)) return path;
     return null;
@@ -56,9 +58,24 @@
     else if (document.referrer) {
       try { referrer = new URL(document.referrer).origin; } catch { /* No usable referrer. */ }
     }
+    let campaign = '';
+    if (!landingMeasured) {
+      landingMeasured = true;
+      const params = new URLSearchParams(location.search);
+      const pin = params.get('utm_source') === 'pinterest' && params.get('utm_medium') === 'social';
+      if (pin) campaign = '?utm_source=pinterest&utm_medium=social&utm_campaign=' + (params.get('utm_campaign') === 'tablice' ? 'tablice' : 'katalog');
+      const host = /^https?:/.test(referrer) ? new URL(referrer).hostname : '';
+      const known = {'chatgpt.com':'ChatGPT','chat.openai.com':'ChatGPT','claude.ai':'Claude','perplexity.ai':'Perplexity','gemini.google.com':'Gemini','copilot.microsoft.com':'Copilot','pinterest.com':'Pinterest','pinterest.pl':'Pinterest'};
+      const domain = Object.keys(known).find(d=>host===d || host.endsWith('.'+d));
+      const source = pin ? 'Pinterest' : known[domain];
+      if (source) {
+        window.dzikiLanding = source;
+        window.dispatchEvent(new Event('dzikitarg:landing'));
+      }
+    }
     previousPath = path;
     window.dataLayer ||= [];
-    const page = {page_location: location.origin + path, page_referrer: referrer, page_title: path === '/' ? 'Dziki Targ' : path.split('/')[1]};
+    const page = {page_location: location.origin + path + campaign, page_referrer: referrer, page_title: path === '/' ? 'Dziki Targ' : path.split('/')[1]};
     gtag('set', page);
     if (!initialized) {
       initialize(page, true);
@@ -142,5 +159,6 @@
     }
     window.addEventListener('popstate', synchronize);
   }
+  window.addEventListener('dzikitarg:catalog',synchronize);
   apply(readChoice());
 })();

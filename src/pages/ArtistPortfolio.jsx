@@ -239,11 +239,12 @@ export default function ArtistPortfolio() {
             <textarea
               value={form.bio}
               onChange={e => setForm(f => ({ ...f, bio: e.target.value }))}
-              placeholder="Opowiedz o sobie i swojej twórczości..."
+              placeholder="Jak powstała Twoja pracownia? Z jakich materiałów korzystasz i co wykonujesz samodzielnie?"
               className="w-full bg-[#2d2a26] text-[#f5f0e8] placeholder:text-[#6b6560] rounded-xl p-3 text-sm resize-none h-24 border border-[#3d3a35] focus:outline-none focus:border-[#c4a77d]"
             />
           </div>
 
+          <p className="offer-note">Pokaż pracownię od środka. Dodaj do portfolio zdjęcie procesu tworzenia, opisz technikę i odpowiedz w notce na najczęstsze pytanie klientów. Pomiń prywatne dane.</p>
           {/* Art styles */}
           <div>
             <label className="text-[#c4a77d] text-sm font-semibold mb-2 block">Styl twórczości</label>

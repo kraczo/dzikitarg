@@ -69,7 +69,7 @@ export const base44 = {
     create: imageIds => api('/api/offer-suggestions', { method: 'POST', body: JSON.stringify({imageIds}) }, false),
   },
   entities,
-  catalog: { categoryItems: id => api('/api/catalog/categories/' + encodeURIComponent(id) + '/items') },
+  catalog: { similar: id => api('/api/catalog/similar/'+encodeURIComponent(id),{},false), categoryItems: id => api('/api/catalog/categories/' + encodeURIComponent(id) + '/items') },
   orders: { guest: data => api('/api/orders/guest', { method: 'POST', body: JSON.stringify(data) }) },
   workshop: {
     templates: () => api('/api/workshop/templates'),
@@ -100,7 +100,10 @@ export const base44 = {
   },
   integrations: { Core: { UploadFile: uploadFile, InvokeLLM: async () => { throw new ApiError('ai_feature_disabled', 503); } } },
   functions: { invoke: (name, payload) => api(`/api/functions/${encodeURIComponent(name)}`, { method: 'POST', body: JSON.stringify(payload ?? {}) }) },
+  studioTrust: id => api('/api/studios/'+encodeURIComponent(id)+'/trust',{},false),
   activity: {
+    seo: () => api('/api/admin/seo', {}, false),
+    source: source => api('/api/activity/source',{method:'POST',body:JSON.stringify({source})},false),
     async heartbeat(guestId) {
       try {
         return await api('/api/activity/heartbeat', {
@@ -125,6 +128,8 @@ export const base44 = {
     history: range => api('/api/admin/activity/history?' + new URLSearchParams(range), {}, false),
   },
   payments: {
+    seller: () => api('/api/payments/seller'),
+    connect: data => api('/api/payments/connect', {method:'POST',body:JSON.stringify(data)}),
     config: () => api('/api/payments/config'),
     checkout: data => api('/api/payments/checkout', { method: 'POST', body: JSON.stringify(data) }),
   },

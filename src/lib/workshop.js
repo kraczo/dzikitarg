@@ -4,3 +4,8 @@ export function shippingLabel(details) {
   if (!details?.mode || !leadTimes[details.time]) return '';
   return (details.mode === 'ready' ? 'Wysyłka' : 'Na zamówienie') + ' · ' + leadTimes[details.time];
 }
+
+export function workshopForImages(workshop,images) {
+  if (!workshop?.photos) return workshop;
+  return {...workshop,photos:workshop.photos.filter(p=>images.includes(p.src) && (p.alt || p.process))};
+}

@@ -7,7 +7,12 @@ export const templateFields = z.object({
   packing: z.string().max(2000),
 });
 export const hasTime = (v: {mode: string; time: string}) => Boolean(v.mode) === Boolean(v.time);
-const details = templateFields.extend({ shipping_size: z.enum(parcelSizes).nullish(), repeat: z.boolean() }).refine(hasTime);
+const details = templateFields.extend({
+  material:z.string().trim().max(120).optional(), dimensions:z.string().trim().max(120).optional(),
+  technique:z.string().trim().max(120).optional(), story:z.string().trim().max(1200).optional(),
+  question:z.string().trim().max(180).optional(), answer:z.string().trim().max(600).optional(),
+  photos:z.array(z.object({src:z.string().max(2048), alt:z.string().trim().max(180), process:z.boolean().optional()})).max(100).optional(),
+  shipping_size: z.enum(parcelSizes).nullish(), repeat: z.boolean() }).refine(hasTime);
 export const named = z.object({ name: z.string().trim().min(1).max(80) });
 
 export function fail(statusCode: number) { return Object.assign(new Error('invalid_request'), { statusCode }); }

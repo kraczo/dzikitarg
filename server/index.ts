@@ -1,3 +1,5 @@
+import { recordVisit } from './visibility.js';
+import { catalogRenderer } from './renderCatalog.js';
 import {registerAdminOrders} from './adminOrders.js';
 import {registerAiUsage} from './aiUsage.js';
 import { OrderFlowError } from './orderPayments.js';
@@ -34,6 +36,14 @@ export async function buildServer() {
     const oldPage = request.hostname === 'prototype.kraczo.2ap.pl' &&
       ['GET', 'HEAD'].includes(request.method) && !request.url.startsWith('/api/');
     if (alias || oldPage) return reply.code(308).redirect('https://dzikitarg.pl' + request.url);
+  });
+
+  // User agents are self-reported. Record only the matched token and the response status.
+  app.addHook('onResponse', async (request, reply) => {
+    if (request.hostname !== 'dzikitarg.pl' || request.url.startsWith('/api/')) return;
+    const token = request.headers['user-agent']?.match(/\b(Pinterestbot|Googlebot|bingbot|OAI-SearchBot|GPTBot|ChatGPT-User|Claude-SearchBot|ClaudeBot|PerplexityBot|Perplexity-User)\b/i);
+    if (token && request.method==='GET') await recordVisit('bot:'+token[1].toLowerCase(),reply.statusCode).catch(()=>request.log.warn('Crawler count unavailable'));
+    if (token) request.log.info({ crawler:token[1], status:reply.statusCode }, 'catalog crawl');
   });
 
   await app.register(helmet, { contentSecurityPolicy: false });
@@ -83,10 +93,13 @@ export async function buildServer() {
   const splitBrand = fs.existsSync(path.resolve('dist/dzikitarg.html'));
   await app.register(staticFiles, { root: path.resolve('dist'), wildcard: false, index: false,
     globIgnore: ['index.html','dzikitarg.html','legacy-home.html'] });
-  app.setNotFoundHandler((request, reply) => request.url.startsWith('/api/')
-    ? reply.code(404).send({ error: 'not_found' })
-    : reply.type('text/html').sendFile(splitBrand && isPrototype(request) ? 'dzikitarg.html'
-      : splitBrand && ['/', '/index.html'].includes(request.url.split('?')[0]) ? 'legacy-home.html' : 'index.html'));
+  const render = catalogRenderer(splitBrand ? 'dist/dzikitarg.html' : 'dist/index.html');
+  app.setNotFoundHandler((request, reply) => {
+    if (request.url.startsWith('/api/')) return reply.code(404).send({error:'not_found'});
+    if (request.hostname === 'dzikitarg.pl' && ['GET','HEAD'].includes(request.method)) return render(request,reply);
+    return reply.type('text/html').sendFile(splitBrand && isPrototype(request) ? 'dzikitarg.html'
+      : splitBrand && ['/', '/index.html'].includes(request.url.split('?')[0]) ? 'legacy-home.html' : 'index.html');
+  });
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof OrderFlowError) return reply.code(error.statusCode).send({ error: error.message });
     if (error instanceof z.ZodError) return reply.code(400).send({error:'invalid_request'});

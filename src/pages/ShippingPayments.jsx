@@ -20,11 +20,11 @@ function RichText({ text }) {
 const sections = [
   {
     title: 'Jak wygląda zakup na dzikitarg.pl?',
-    body: "dzikitarg.pl jest marketplace'em, który łączy kupujących z niezależnymi twórcami.\n\nKażdy produkt jest oferowany przez konkretnego sprzedawcę. Kupujący wybiera dostawę i widzi pełną kwotę przed zakupem. Po zamówieniu otrzymuje dane do przelewu na konto lub telefon BLIK. Jeśli sprzedawca nie zapisał danych płatniczych, prześle je osobno. Gość otrzymuje informacje e-mailem.",
+    body: "dzikitarg.pl jest marketplace'em, który łączy kupujących z niezależnymi twórcami.\n\nKażdy produkt jest oferowany przez konkretnego sprzedawcę. Kupujący wybiera dostawę i widzi pełną kwotę przed zakupem. Przy płatności online przechodzi do Stripe i wybiera kartę lub BLIK. Przy płatności bezpośredniej otrzymuje dane do przelewu na konto lub telefon BLIK. Jeśli sprzedawca nie zapisał danych płatniczych, prześle je osobno. Gość otrzymuje informacje e-mailem.",
   },
   {
     title: 'Płatność',
-    body: "Płatność za produkt odbywa się **bezpośrednio pomiędzy kupującym a sprzedającym**.\n\nSerwis dzikitarg.pl udostępnia platformę, na której twórca może zaprezentować i oferować swoje produkty, ale **nie jest stroną umowy sprzedaży zawieranej pomiędzy kupującym a sprzedającym**.\n\nPrzed dokonaniem zakupu warto zapoznać się z opisem produktu oraz informacjami dotyczącymi jego ceny, realizacji i wysyłki.",
+    body: "Sprzedawcy Pro przyjmują płatności kartą i BLIKIEM przez Stripe. Przy innych ofertach dostępne metody pokazujemy przed złożeniem zamówienia.\n\nSerwis dzikitarg.pl udostępnia platformę, na której twórca może zaprezentować i oferować swoje produkty, ale **nie jest stroną umowy sprzedaży zawieranej pomiędzy kupującym a sprzedającym**.\n\nPrzed dokonaniem zakupu warto zapoznać się z opisem produktu oraz informacjami dotyczącymi jego ceny, realizacji i wysyłki.",
   },
   {
     title: 'Wysyłka',

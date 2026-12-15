@@ -1,3 +1,4 @@
+import { catalogHref } from '../../../server/catalogSeo';
 import { Utensils, Armchair, Shirt, Notebook, Baby } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { AccountGreeting, AccountLinks } from './AccountNavigation';
@@ -85,7 +86,7 @@ export default function StorefrontHeader({ user, query, searchInputRef, onSearch
       const id = 'kategoria-' + c.id;
       return <div key={id} className="category-choice"
         onPointerEnter={e => { if (e.pointerType === 'mouse' && open !== 'menu' && open !== 'account' && open !== c.name) { trigger.current=e.currentTarget.querySelector('button'); setOpen(c.name); setPinned(false); } }}>
-        <Link id={id} to={'/?' + new URLSearchParams({kategoria:c.name})}
+        <Link id={id} to={catalogHref(new URLSearchParams({kategoria:c.name}))}
           onClick={e => {
             if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
             e.preventDefault();
@@ -99,7 +100,7 @@ export default function StorefrontHeader({ user, query, searchInputRef, onSearch
     })}</nav>
     {category && <div className="drop"><div className="frame drop-body"><div><small>Kategorie</small><h2>{category.name}</h2><button onClick={() => { close(); onPick(category.name, undefined, trigger.current); }}>Zobacz wszystko →</button></div><div className="sub-options">{category.sections.map(([name]) => <button key={name} onClick={() => { close(); onPick(category.name,name,trigger.current); }}>{name}<span>↗</span></button>)}</div></div></div>}
     {open === 'menu' && <div className="drop"><nav className="frame menu-links" aria-label="Nawigacja" onClick={close}>
-      <Link to={returnUrl} state={returnState}>Strona główna</Link><NavLink to={directoryLink} state={state} onClick={e=>onOpenBrowseLink?.(e, header.current.querySelector('#menu-glowne'))} end>Pracownie</NavLink>{collections.map(c=><Link key={c.id} to={'/?kolekcja='+c.id} onClick={e=>onOpenBrowseLink?.(e, header.current.querySelector('#menu-glowne'))}>{c.name}</Link>)}<Link to="/Favorites">Ulubione</Link><Link to="/ForCreators">Dla twórców</Link><Link to="/Help">Pomoc</Link>
+      <Link to={returnUrl} state={returnState}>Strona główna</Link><NavLink to={directoryLink} state={state} onClick={e=>onOpenBrowseLink?.(e, header.current.querySelector('#menu-glowne'))} end>Pracownie</NavLink><Link to="/poradniki/">Poradniki</Link>{collections.filter(c=>!c.path || c.id==='prezenty').map(c=><Link key={c.id} to={catalogHref(new URLSearchParams({kolekcja:c.id}))} onClick={e=>onOpenBrowseLink?.(e, header.current.querySelector('#menu-glowne'))}>{c.name}</Link>)}<Link to="/Favorites">Ulubione</Link><Link to="/ForCreators">Dla twórców</Link><Link to="/Help">Pomoc</Link>
     </nav></div>}
   </header>;
 }

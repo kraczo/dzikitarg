@@ -1,3 +1,4 @@
+import { feeTerms, changeTerms, externalPromotion, withdrawalTerms, operator, } from '../../server/marketplaceTerms';
 import { prototypeSite } from '@/lib/productPath';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -9,7 +10,7 @@ const sections = [
     title: '§1. Postanowienia ogólne',
     content: [
       'Niniejszy Regulamin określa zasady korzystania z serwisu internetowego dzikitarg.pl.',
-      'Właścicielem i administratorem serwisu jest: Galeria Żywa, Biłgoraj, Polska, NIP: 9182067597, e-mail: rouzez81@gmail.com.',
+      'Operatorem serwisu jest ' + operator + '.',
       'Serwis umożliwia użytkownikom sprzedaż, zakup oraz prezentację rękodzieła oraz dzieł sztuki.',
     ]
   },
@@ -30,7 +31,7 @@ const sections = [
       'Korzystanie z podstawowych funkcji Serwisu wymaga utworzenia konta.',
       'Użytkownik zobowiązuje się podawać prawdziwe dane.',
       'Zabronione jest tworzenie kont fikcyjnych lub podszywanie się pod inne osoby.',
-      'Użytkownik odpowiada za bezpieczeństwo swojego hasła.',
+      'Użytkownik odpowiada za bezpieczeństwo swojego hasła. Do obsługi serwisu potrzebuje przeglądarki z obsługą JavaScript i cookies sesyjnych, dostępu do internetu oraz adresu e-mail. Umowa o konto jest zawierana przy rejestracji na czas nieoznaczony.',
     ]
   },
   {
@@ -52,7 +53,7 @@ const sections = [
       'Sprzedający jest zobowiązany do rzetelnego opisu przedmiotu.',
       'Zdjęcia muszą przedstawiać rzeczywisty stan produktu.',
       'Niedozwolone jest wprowadzanie Kupujących w błąd.',
-      'Administrator może usunąć ofertę naruszającą Regulamin.',
+      'Administrator może usunąć ofertę naruszającą Regulamin. W katalogu dobór zależy od kategorii i filtrów. Kolekcje uwzględniają wybór redakcji i datę publikacji. W sekcji Polecane pierwszeństwo mają oznaczone oferty promowane. Wybrane przez kupującego sortowanie według ceny porządkuje wyniki według ceny.',
     ]
   },
   {
@@ -65,14 +66,7 @@ const sections = [
   },
   {
     title: '§8. Płatności i prowizje',
-    content: [
-      'Platforma dzikitarg.pl pobiera opłaty za następujące usługi:',
-      'a) promowanie ogłoszeń — opłata zgodnie z wybranym pakietem promocji;',
-      'b) portfolio twórcy — jeśli obowiązuje jednorazowa opłata za utworzenie portfolio, jej wysokość jest podana przed aktywacją;',
-      'c) aukcje — prowizja w wysokości 2% całkowitej kwoty wylicytowanej za dany przedmiot.',
-      'Aktualne stawki i cenniki opłat publikowane są na stronie Serwisu.',
-      'Płatności realizowane są za pośrednictwem operatora płatności (Stripe).',
-    ]
+    content: feeTerms
   },
   {
     title: '§9. Dostawa',
@@ -87,7 +81,7 @@ const sections = [
     content: [
       'Reklamacje dotyczące działania Serwisu można składać drogą elektroniczną na adres: rouzez81@gmail.com.',
       'Reklamacja powinna zawierać: dane zgłaszającego, opis problemu, datę wystąpienia problemu.',
-      'Reklamacje rozpatrywane są w terminie 14 dni.',
+      ...withdrawalTerms,
     ]
   },
   {
@@ -99,16 +93,13 @@ const sections = [
   },
   {
     title: '§12. Odpowiedzialność',
-    content: [
-      'dzikitarg.pl nie odpowiada za jakość, legalność ani zgodność ofert publikowanych przez użytkowników.',
-      'Administrator nie ponosi odpowiedzialności za działania użytkowników naruszające prawo.',
-      'Użytkownik ponosi pełną odpowiedzialność za publikowane treści.',
-    ]
+    content: ['Operator odpowiada za własne usługi zgodnie z prawem. Za zgodność produktu z umową, dostawę i rozpatrzenie reklamacji produktu odpowiada sprzedawca. Konsumenckie uprawnienia wobec przedsiębiorcy przysługują także przy zakupie przez platformę. Przy zakupie od osoby prywatnej szczególne przepisy konsumenckie dotyczące sprzedaży przez przedsiębiorcę nie mają zastosowania.']
   },
   {
     title: '§13. Zawieszenie lub usunięcie konta',
     content: [
-      'Administrator może zawiesić lub usunąć konto w przypadku: naruszania Regulaminu, publikowania zabronionych treści, oszustw, działań szkodzących Serwisowi lub innym użytkownikom.',
+      'Operator może ograniczyć ofertę lub zawiesić konto w zakresie proporcjonalnym do naruszenia, zwłaszcza w razie oszustwa, powtarzanych naruszeń albo zagrożenia dla kupujących. Użytkownik otrzymuje uzasadnienie i informację o środkach odwoławczych, chyba że przepis zakazuje ich przekazania.',
+      'Przy zakończeniu świadczenia wszystkich usług na rzecz użytkownika biznesowego operator przekazuje uzasadnienie na trwałym nośniku co najmniej 30 dni wcześniej, z zastrzeżeniem wyjątków przewidzianych w art. 4 rozporządzenia (UE) 2019/1150.',
     ]
   },
   {
@@ -124,10 +115,10 @@ const sections = [
     title: '§15. Zgłaszanie naruszeń (notice-and-takedown)',
     content: [
       'Każda osoba, która uważa, że dana treść publikowana na Platformie narusza jej prawa autorskie lub inne prawa, może zgłosić to naruszenie za pośrednictwem formularza kontaktowego / adresu e-mail: rouzez81@gmail.com.',
-      'Zgłoszenie powinno zawierać: link do ogłoszenia/treści, której dotyczy zgłoszenie, opis naruszenia i wskazanie, jakie prawo zostało naruszone, dane kontaktowe zgłaszającego, w miarę możliwości — dowód posiadania praw (np. link do oryginalnego dzieła, dokument potwierdzający autorstwo).',
-      'Administrator zobowiązuje się rozpatrzyć zgłoszenie niezwłocznie, nie później niż w terminie 3–5 dni roboczych od jego otrzymania.',
+      'Zgłoszenie powinno zawierać: link do ogłoszenia/treści, której dotyczy zgłoszenie, opis naruszenia i wskazanie, jakie prawo zostało naruszone, dane kontaktowe zgłaszającego, w miarę możliwości — oświadczenie o działaniu w dobrej wierze i rzetelności informacji oraz dowód posiadania praw (np. link do oryginalnego dzieła, dokument potwierdzający autorstwo).',
+      'Po otrzymaniu adresu kontaktowego operator potwierdza wpływ zgłoszenia i bez zbędnej zwłoki informuje o rozstrzygnięciu oraz możliwości odwołania. Decyzja o ograniczeniu treści wskazuje okoliczności, podstawę prawną lub regulaminową, zakres, czas ograniczenia oraz ewentualny udział narzędzi automatycznych.',
       'W przypadku uzasadnionego zgłoszenia Administrator: usuwa lub blokuje dostęp do spornej treści, informuje Sprzedawcę o przyczynie usunięcia i możliwości złożenia wyjaśnień, może zawiesić lub usunąć konto Sprzedawcy w przypadku powtarzających się naruszeń.',
-      'Sprzedawca, którego treść została usunięta, ma prawo złożyć odwołanie od decyzji Administratora w terminie 14 dni, przedstawiając dowody legalności publikowanej treści.',
+      'Sprzedawca, którego treść została usunięta, ma prawo złożyć odwołanie od decyzji Administratora bezpłatnie przez co najmniej sześć miesięcy od decyzji, pisząc do operatora i przedstawiając uzasadnienie oraz ewentualne dowody legalności publikowanej treści.',
     ]
   },
   {
@@ -139,22 +130,11 @@ const sections = [
   },
   {
     title: '§17. Promocja twórców i wykorzystanie prac',
-    content: [
-      'dzikitarg.pl zastrzega sobie prawo do publikowania prac, dzieł oraz zdjęć zamieszczonych przez twórców w Serwisie na własnych profilach w mediach społecznościowych oraz innych kanałach promocyjnych prowadzonych przez platformę.',
-      'Celem takiej publikacji jest promocja danego twórcy (artysty, rękodzielnika) oraz samej platformy dzikitarg.pl.',
-      'Publikacja obejmuje prezentowanie prac wraz z oznaczeniem autorstwa (imię lub nazwa twórcy oraz odnośnik do profilu lub oferty w Serwisie).',
-      'dzikitarg.pl nie nabywa praw autorskich do prac twórców — wykorzystanie ma charakter wyłącznie promocyjny, niewyłączny i nieograniczony w czasie trwania konta w Serwisie.',
-      'Twórca może w każdej chwili wnioskować o zaprzestanie publikacji jego prac w mediach społecznościowych platformy, kontaktując się z Administratorem drogą elektroniczną.',
-    ]
+    content: externalPromotion
   },
   {
     title: '§18. Postanowienia końcowe',
-    content: [
-      'Administrator może aktualizować Regulamin.',
-      'O zmianach użytkownicy zostaną poinformowani drogą elektroniczną lub poprzez komunikat w Serwisie.',
-      'W sprawach nieuregulowanych zastosowanie mają przepisy prawa polskiego.',
-      'Regulamin obowiązuje od dnia 29.05.2026.',
-    ]
+    content: changeTerms
   },
 ];
 
@@ -183,6 +163,7 @@ export default function Terms() {
           <p className="text-3xl font-bold text-[#f5f0e8]">dzikitarg.pl</p>
         </div>
 
+        <a className="underline" href="/Cennik">Cennik i warianty publikacji</a>
         {sections.map((section) => (
           <div key={section.title} className="bg-[#2d2a26] rounded-xl p-4">
             <h3 className="text-[#c4a77d] font-bold text-base mb-3">{section.title}</h3>

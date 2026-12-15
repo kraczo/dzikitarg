@@ -135,7 +135,7 @@ export default function ProfileItemCard({ item, onDelete, hasPendingOrder }) {
           >
             <Pencil className="w-3.5 h-3.5" />
           </button>
-          {!promoted ? (
+          {!isAuction && itemStatus === 'available' && (!promoted ? (
             <button
               onClick={() => setShowPromoteModal(true)}
               className="flex-1 flex items-center justify-center py-1.5 rounded-lg bg-[#2d2a26] text-[#f5c842] hover:bg-[#3d3a35] transition-colors"
@@ -147,7 +147,7 @@ export default function ProfileItemCard({ item, onDelete, hasPendingOrder }) {
             <div className="flex-1 flex items-center justify-center py-1.5 rounded-lg bg-[#c4a77d]/20 text-[#c4a77d]" title="Promowane">
               <Star className="w-3.5 h-3.5 fill-[#c4a77d]" />
             </div>
-          )}
+          ))}
           <button
             onClick={() => setShowDeleteDialog(true)}
             className="flex-1 flex items-center justify-center py-1.5 rounded-lg bg-[#2d2a26] text-[#c23a3a] hover:bg-[#3d3a35] transition-colors"

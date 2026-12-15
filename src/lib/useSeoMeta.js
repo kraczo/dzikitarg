@@ -1,3 +1,4 @@
+import { absoluteImage } from '../../server/productSeo';
 import { useEffect } from 'react';
 
 const BASE_URL = window.location.origin;
@@ -48,19 +49,19 @@ export function useNoIndex() {
   }, []);
 }
 
-export function useSeoMeta({ title, description, image, canonicalPath, type = 'website', socialTitle }) {
+export function useSeoMeta({ title, description, image, canonicalPath, type = 'website', socialTitle, enabled = true }) {
   useEffect(() => {
+    if (!enabled) return;
     const fullTitle = title ? `${title} | dzikitarg.pl` : 'dzikitarg.pl – Polskie rękodzieło i sztuka';
     const ogTitle = socialTitle || fullTitle;
-    const fullDescription = description?.slice(0, 160) || 'Starocie i rękodzieło. Wnętrza, ozdoby, dekoracje, antyki, kolekcje i sztuka.';
-    const fullImage = image || DEFAULT_IMAGE;
+    const fullDescription = description?.slice(0, 160) || 'Odkryj polskie rękodzieło i sztukę od niezależnych twórców na Dzikim Targu.';
+    const fullImage = absoluteImage(image || DEFAULT_IMAGE,BASE_URL) || DEFAULT_IMAGE;
     const canonicalUrl = `${BASE_URL}${canonicalPath || '/'}`;
 
     document.title = fullTitle;
 
     // Standard
     setMeta('description', fullDescription, true);
-    setMeta('keywords', 'vintage, retro, antyki, rękodzieło, kolekcje, marketplace, polska', true);
 
     // Open Graph
     setMeta('og:title', ogTitle);
@@ -79,7 +80,7 @@ export function useSeoMeta({ title, description, image, canonicalPath, type = 'w
 
     // Canonical
     setCanonical(canonicalUrl);
-  }, [title, description, image, canonicalPath, type, socialTitle]);
+  }, [title, description, image, canonicalPath, type, socialTitle, enabled]);
 }
 
 // Helper: build SEO description from item data

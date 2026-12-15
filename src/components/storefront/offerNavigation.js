@@ -1,3 +1,4 @@
+import { catalogHref } from '../../../server/catalogSeo';
 import { browseCollections as collections, sectionLabel } from './catalog';
 
 export function storefrontCardId(itemId, shelf = '') {
@@ -10,7 +11,7 @@ export function resultLabel(query, section, categoryName) {
 
 function listParams(params) {
   const result = new URLSearchParams();
-  for (const key of ['kolekcja','kategoria','typ','q','sort','limit','realizacja']) {
+  for (const key of ['kolekcja','kategoria','typ','q','sort','limit','realizacja','strona']) {
     const value = params.get(key);
     if (value) result.set(key,value);
   }
@@ -31,6 +32,6 @@ export function storefrontReturn(search, itemId) {
   const shelf = collections.find(c=>c.id===params.get('polka'));
   const collection = collections.find(c=>c.id===list.get('kolekcja'));
   const label = shelf?.name || collection?.name || resultLabel(list.get('q'), list.get('typ'), list.get('kategoria'));
-  const href = '/' + (list.size ? '?' + list : '');
+  const href = catalogHref(list);
   return {href, card:storefrontCardId(itemId,shelf?.id), label, onHome:!collection && !list.get('kategoria') && !list.get('q')};
 }

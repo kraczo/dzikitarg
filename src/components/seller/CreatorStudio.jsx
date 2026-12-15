@@ -1,3 +1,4 @@
+import { catalogHref } from '../../../server/catalogSeo';
 import { InspirationMembership } from '../item/InspirationMembership';
 import { ListableTile } from '../item/ProductListPicker';
 import { shippingLabel } from '@/lib/workshop';
@@ -65,7 +66,7 @@ function StudioOffers({items, user, loading, failed, retry}) {
   </section>;
 }
 
-export default function CreatorStudio({studio, user, portfolio, items, loading, failed, retry, follow, followPending, onFollow, onContact, reviews, reviewAllowed, onReview, followersCount, soldCount}) {
+export default function CreatorStudio({studio, user, portfolio, items, loading, failed, retry, follow, followPending, onFollow, onContact, reviews, trust, trustFailed, reviewAllowed, onReview, followersCount, soldCount}) {
   const navigate = useNavigate();
   const { hash, search, state } = useLocation();
   const images = (portfolio?.images || []).filter(Boolean);
@@ -77,7 +78,7 @@ export default function CreatorStudio({studio, user, portfolio, items, loading, 
   const offerImages = items.map(i=>i.images?.[0]).filter(Boolean);
   const hero = images[0] || offerImages[0] || studio.seller?.avatar_url;
   const detail = (images.length ? images : offerImages).find(src=>src!==hero);
-  const catalog = values=>navigate('/?'+new URLSearchParams(values));
+  const catalog = values=>navigate(catalogHref(new URLSearchParams(values)));
   const own = Boolean(user?.email && user.email === studio.email);
   useLayoutEffect(()=>{
     if (!hash) return;
@@ -97,6 +98,7 @@ export default function CreatorStudio({studio, user, portfolio, items, loading, 
     <main className="frame studio-page"><nav className="studio-crumb" aria-label="Ścieżka nawigacji"><Link to={homeReturnUrl(state)} state={state}>Strona główna</Link><span aria-hidden="true">›</span><Link to={directoryLink} state={state}>Pracownie</Link><span aria-hidden="true">›</span><span aria-current="page">{studio.sourceTitle ? `Autor oferty „${studio.sourceTitle}”` : name}</span></nav>
     <section className={'studio-hero'+(!hero?' text-only':'')}><div className="studio-intro"><div className="studio-kicker">Pracownia{city && ' · '+city}</div>
       <h1>{words.length>0 && <>{words.join(' ')} <br/></>}<em>{surname}</em></h1>
+      {trust?.completed && <Link to={{search,hash:'#opinie'}} className="studio-textbtn">✓ Potwierdzona sprzedaż{trust.rated>0 && ' · '+trust.average+'/5 ('+trust.rated+')'}</Link>}
       {traits && <p>{traits}</p>}
       <div className="studio-actions"><Link className="studio-primary" to={{search,hash:'#oferty'}} state={state}>Zobacz oferty ↓</Link><Link className="studio-textbtn" to={{search,hash:'#o-pracowni'}} state={state}>O pracowni</Link></div></div>
       {hero && <Link to={{search,hash:images.length?'#o-pracowni':'#oferty'}} state={state} className={'studio-photo'+(!detail?' single-photo':'')}><img className="at-work" src={hero} alt=""/>
@@ -115,8 +117,11 @@ export default function CreatorStudio({studio, user, portfolio, items, loading, 
       {!own && items.length>0 && <button onClick={onContact}>Napisz do twórcy</button>}</div>
     </section>
     <details className="studio-reviews" id="opinie" open={hash==='#opinie'||undefined}><summary>Opinie o twórcy ({reviews.length})</summary>
-      {reviews.map(r=><article key={r.id}><strong>{r.rating}/5</strong>{r.comment && <p>{r.comment}</p>}</article>)}
-      {!reviews.length && <p>Nie dodano jeszcze opinii.</p>}{reviewAllowed && studio.seller && <button onClick={onReview}>Oceń twórcę</button>}</details>
+      <p>Średnia obejmuje wyłącznie zakupy opłacone i oznaczone jako dostarczone. Po otrzymaniu pracy możesz ją ocenić w zakładce „Moje zakupy”.</p>
+      {trust?.timing && <p>Wysyłka oznaczona w terminie dla {trust.timing.percent}% zamówień (próba {trust.timing.count}). Liczymy od potwierdzenia wpłaty do oznaczenia wysyłki przez sprzedawcę według terminu z oferty. Dni robocze liczymy od poniedziałku do piątku, również w święta.</p>}
+      {reviews.map(r=><article key={r.id}><strong>{r.rating}/5 · {r.verified?'Potwierdzony zakup':'Opinia archiwalna bez potwierdzenia'}</strong> · {r.date}
+      {r.photo && <a href={r.photo}><img style={{maxWidth:'12rem'}} loading="lazy" src={r.photo} alt="Zdjęcie pracy od kupującego"/></a>}{r.comment && <p>{r.comment}</p>}</article>)}
+      {trustFailed?<p>Nie udało się pobrać ocen.</p>:trust && !reviews.length && <p>Nie dodano jeszcze opinii.</p>}{reviewAllowed && studio.seller && <button onClick={onReview}>Oceń w Moich zakupach</button>}</details>
     </main><Footer/>
   </div></InspirationMembership>;
 }

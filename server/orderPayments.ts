@@ -6,16 +6,16 @@ import { sendMail } from './auth.js';
 import { prisma } from './db.js';
 import { decryptProfileValue, encryptProfileValue } from './privateProfile.js';
 
-export class OrderFlowError extends Error {
-  constructor(readonly statusCode: number, message: string) { super(message); }
-}
+import { OrderFlowError } from './orderError.js';
+export { OrderFlowError } from './orderError.js';
 
-type PaymentProfile = { blikNumberCiphertext?: string | null; bankAccountCiphertext?: string | null };
+type PaymentProfile = { proEnabled?: boolean; blikNumberCiphertext?: string | null; bankAccountCiphertext?: string | null };
 function destinations(seller: PaymentProfile) {
   return { blik: seller.blikNumberCiphertext, transfer: seller.bankAccountCiphertext };
 }
 
-export function availablePaymentMethods(seller: PaymentProfile) {
+export function availablePaymentMethods(seller: PaymentProfile, commissionBps = 0) {
+  if (seller.proEnabled || commissionBps > 0) return ['stripe'];
   return Object.entries(destinations(seller)).filter(([, value]) => Boolean(value)).map(([method]) => method);
 }
 
@@ -127,6 +127,7 @@ export async function updateOrder(id: string, actor: { id: string; role: string 
   if (!row) throw new OrderFlowError(404, 'not_found');
   if (row.item.sellerId !== actor.id && actor.role !== 'ADMIN') throw new OrderFlowError(403, 'forbidden');
 
+  if (row.paymentMethod === 'stripe' && row.paymentStatus === 'PENDING') throw conflict();
   if ('resend_payment_email' in action) {
     if (row.status !== 'CONFIRMED' || row.paymentStatus !== 'PENDING' || !row.guestEmail || !row.paymentInstructionsCiphertext) throw conflict();
     return deliverGuestInstructions(row, log);
@@ -188,7 +189,7 @@ export async function updateOrder(id: string, actor: { id: string; role: string 
     }
     const changed = await prisma.order.updateMany({
       where: { id: row.id, status: row.status, paymentStatus: 'PAID', trackingNumber: row.trackingNumber },
-      data: { status: 'SHIPPED', trackingNumber: numbers[0], additionalTrackingNumbers: numbers.slice(1), trackingEmailDueAt: new Date() },
+      data: { status: 'SHIPPED', markedShippedAt: row.status==='CONFIRMED'?new Date():undefined, trackingNumber: numbers[0], additionalTrackingNumbers: numbers.slice(1), trackingEmailDueAt: new Date() },
     });
     if (!changed.count) throw conflict();
     await sendTrackingEmail(row.id, log);
@@ -201,7 +202,7 @@ export async function updateOrder(id: string, actor: { id: string; role: string 
   }
   const updated = await prisma.$transaction(async tx => {
     const changed = await tx.order.updateMany({ where: { id: row.id, status: row.status, paymentStatus: row.paymentStatus },
-      data: { status: next, trackingNumber: 'tracking_number' in action ? action.tracking_number : undefined } });
+      data: { status: next, markedShippedAt:next==='SHIPPED'?new Date():undefined, trackingNumber: 'tracking_number' in action ? action.tracking_number : undefined } });
     if (!changed.count) throw conflict();
     if (next === 'CANCELLED' && row.status !== next) {
       await tx.item.update({ where: { id: row.itemId }, data: { quantity: { increment: row.quantity }, status: 'AVAILABLE' } });

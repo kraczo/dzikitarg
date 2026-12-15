@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Star, Tag, Mail, Check, Loader2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { useQueryClient } from '@tanstack/react-query';
+import BillingConsent from './BillingConsent';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 export default function PromoteModal({ item, open, onOpenChange, onSuccess }) {
   const [mode, setMode] = useState('choose'); // 'choose' | 'code' | 'request'
@@ -12,9 +13,12 @@ export default function PromoteModal({ item, open, onOpenChange, onSuccess }) {
   const [requestSent, setRequestSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [paymentError, setPaymentError] = useState('');
+  const [consent,setConsent] = useState(false);
+  const {data:config} = useQuery({queryKey:['paymentConfig'],queryFn:base44.payments.config,enabled:open});
   const queryClient = useQueryClient();
 
   const handleClose = () => {
+    setConsent(false);
     setMode('choose');
     setCode('');
     setCodeError('');
@@ -27,10 +31,10 @@ export default function PromoteModal({ item, open, onOpenChange, onSuccess }) {
   const handleStripeCheckout = async () => {
     setLoading(true); setPaymentError('');
     try {
-      const { url } = await base44.payments.checkout({ kind: 'promote', item_id: item.id, promote_type: 'promoted' });
-      window.location.assign(url);
+      const { url, free } = await base44.payments.checkout({ kind: 'promote', item_id: item.id, expected_grosz:config.promotionPricePln*100, immediate:consent });
+      if (free) { await queryClient.invalidateQueries(); onSuccess?.(); setLoading(false); handleClose(); } else window.location.assign(url);
     } catch (err) {
-      setPaymentError(err.message === 'stripe_unavailable' || err.message === 'stripe_price_unavailable' ? 'Płatności Stripe nie są jeszcze skonfigurowane na stagingu.' : 'Nie udało się rozpocząć płatności.');
+      setPaymentError(err.message === 'stripe_unavailable' || err.message === 'stripe_price_unavailable' ? 'Płatności online są chwilowo niedostępne.' : 'Nie udało się rozpocząć płatności.');
       setLoading(false);
     }
   };
@@ -90,17 +94,18 @@ export default function PromoteModal({ item, open, onOpenChange, onSuccess }) {
           {mode === 'choose' && (
             <>
               <div className="bg-[#2d2a26] rounded-xl p-3 flex justify-between items-center">
-                <span className="text-sm text-[#8b8580]">Wyróżnienie przez 30 dni</span>
-                <span className="text-[#c4a77d] font-bold text-base">Bezpłatnie z kodem</span>
+                <span className="text-sm text-[#8b8580]">Wyróżnienie przez 5 dni</span>
+                <span className="text-[#c4a77d] font-bold text-base">{config ? config.promotionPricePln+' zł' : '…'}</span>
               </div>
+              {config?.promotionPricePln > 0 && <BillingConsent checked={consent} onChange={setConsent}/>}
               <div className="space-y-2">
                 <button
                   onClick={handleStripeCheckout}
-                  disabled={loading}
+                  disabled={loading || !config?.promotion || (config.promotionPricePln > 0 && !consent)}
                   className="w-full flex items-center gap-3 p-4 bg-[#2d2a26] rounded-xl hover:bg-[#3d3a35] transition-colors disabled:opacity-50"
                 >
                   <Star className="w-5 h-5 text-[#c4a77d]" />
-                  <div className="text-left"><p className="text-sm font-semibold text-[#f5f0e8]">Zapłać przez Stripe</p><p className="text-xs text-[#8b8580]">Bezpieczna płatność i automatyczna aktywacja</p></div>
+                  <div className="text-left"><p className="text-sm font-semibold text-[#f5f0e8]">{config?.promotionPricePln === 0 ? 'Aktywuj bezpłatnie' : 'Przejdź do płatności'}</p><p className="text-xs text-[#8b8580]">Bezpieczna płatność i automatyczna aktywacja</p></div>
                 </button>
                 <button
                   onClick={() => setMode('code')}

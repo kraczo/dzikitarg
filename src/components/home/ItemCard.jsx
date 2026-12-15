@@ -104,6 +104,7 @@ export default function ItemCard({ item, cardId, detailState, auction, isFavorit
       <div className="relative aspect-[4/5] rounded-2xl overflow-hidden p-1 ring-1 ring-[#c4a77d]/30 shadow-md shadow-black/30 transition-all duration-300 group-hover:shadow-xl group-hover:shadow-black/40 group-hover:ring-[#c4a77d]/60">
         {/* Labels */}
         <div className="absolute top-3 left-3 z-10 flex flex-col gap-1.5 items-start">
+          {item.promoted && <span className="rounded-full bg-white px-2 py-1 text-xs font-bold text-black">Promowane</span>}
           {isNew && (
             <span className="px-2.5 py-1 rounded-full bg-[#c4a77d] text-[#1a1a1a] text-[10px] font-bold tracking-wide">
               Nowość

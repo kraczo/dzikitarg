@@ -130,7 +130,7 @@ function PendingOrderCard({ order, item, seller, onConfirm, onReject, isLoading 
               <span className="text-[#c4a77d] text-sm">💳</span>
               <span className="text-sm text-[#f5f0e8]">
                 Preferowana płatność: <span className="font-semibold">
-                  {order.payment_method === 'blik' ? '📱 BLIK' : order.payment_method === 'transfer' ? '🏦 Przelew bankowy' : order.payment_method === 'arrange' ? 'Sprzedawca podaje dane do wpłaty' : order.payment_method}
+                  {order.payment_method === 'stripe' ? 'Stripe · karta lub BLIK' : order.payment_method === 'blik' ? '📱 BLIK' : order.payment_method === 'transfer' ? '🏦 Przelew bankowy' : order.payment_method === 'arrange' ? 'Sprzedawca podaje dane do wpłaty' : order.payment_method}
                 </span>
               </span>
             </div>
@@ -405,7 +405,7 @@ export default function MySales() {
                       <div className="flex items-center gap-2">
                         <span className="text-[#c4a77d] text-sm">💳</span>
                         <span className="text-sm text-[#f5f0e8]">
-                          {order.payment_method === 'blik' ? '📱 BLIK' : order.payment_method === 'transfer' ? '🏦 Przelew bankowy' : order.payment_method === 'arrange' ? 'Sprzedawca podaje dane do wpłaty' : order.payment_method}
+                          {order.payment_method === 'stripe' ? 'Stripe · karta lub BLIK' : order.payment_method === 'blik' ? '📱 BLIK' : order.payment_method === 'transfer' ? '🏦 Przelew bankowy' : order.payment_method === 'arrange' ? 'Sprzedawca podaje dane do wpłaty' : order.payment_method}
                         </span>
                       </div>
                     )}
@@ -429,14 +429,15 @@ export default function MySales() {
                       Ponów wysyłkę danych
                     </Button>
                   </div>}
-                  {order.payment_status === 'pending' && order.payment_method !== 'arrange' && <Button disabled={changeOrder.isPending}
+                  {order.payment_status === 'pending' && !['arrange','stripe'].includes(order.payment_method) && <Button disabled={changeOrder.isPending}
                     onClick={() => changeOrder.mutate({ id: order.id, changes: { payment_status: 'paid' } })}>
                     Potwierdź otrzymanie wpłaty · {formatPrice(order.total_amount)}
                   </Button>}
+                  {order.payment_method === 'stripe' && order.payment_status === 'paid' && <p>Prowizja Dzikiego Targu: {formatPrice(order.platform_fee_grosz / 100)}</p>}
                   {order.payment_status === 'paid' && <p role="status">Wpłata potwierdzona{order.payment_confirmed_at && ' · ' + new Date(order.payment_confirmed_at).toLocaleDateString('pl-PL')}</p>}
                   <InpostLabel order={order} />
 
-                  {order.status === 'confirmed' && order.payment_status === 'pending' && <Button variant="outline" disabled={changeOrder.isPending}
+                  {order.status === 'confirmed' && order.payment_status === 'pending' && order.payment_method !== 'stripe' && <Button variant="outline" disabled={changeOrder.isPending}
                     onClick={() => { if (window.confirm('Anulować nieopłacone zamówienie i zwolnić przedmiot?')) changeOrder.mutate({id:order.id,changes:{status:'cancelled'}}); }}>
                     Anuluj nieopłacone zamówienie
                   </Button>}
@@ -456,7 +457,7 @@ export default function MySales() {
                       <Star className="w-4 h-4 fill-[#c4a77d] text-[#c4a77d]" />
                       <span className="text-xs text-[#8b8580]">Ocena kupującego wystawiona</span>
                     </div>
-                  ) : (
+                  ) : order.status==='delivered' && order.payment_status==='paid' && !order.guest && (
                     <Button
                       size="sm"
                       onClick={() => setReviewTarget({ order, item })}
@@ -477,7 +478,7 @@ export default function MySales() {
         <ReviewModal
           open={!!reviewTarget}
           onClose={(submitted) => {
-            if (submitted) queryClient.invalidateQueries(['mySellerReviews', user?.email]);
+            if (submitted) queryClient.invalidateQueries({queryKey:['mySellerReviews', user?.email]});
             setReviewTarget(null);
           }}
           order={reviewTarget.order}

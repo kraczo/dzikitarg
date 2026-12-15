@@ -2,7 +2,8 @@ import { soldItemLabel } from '@/lib/saleStatus';
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { useSeoMeta, getProductOgImageUrl } from '@/lib/useSeoMeta';
+import { productTitle, productDescription } from '../../server/productSeo';
+import { useSeoMeta } from '@/lib/useSeoMeta';
 import { useProductSchema } from '@/lib/useSchemaOrg';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { createPageUrl } from '../utils';
@@ -21,9 +22,11 @@ import MarketplacePage from '../components/storefront/MarketplacePage';
 import WorkshopProduct from '../components/item/WorkshopProduct';
 import { idFromSlug, productPath, prototypeSite } from '@/lib/productPath';
 import SimilarItems from '../components/item/SimilarItems';
-import LocationMap from '../components/item/LocationMap';
+const LocationMap = React.lazy(() => import('../components/item/LocationMap'));
 
 const conditionLabels = {
+  new: 'Nowy',
+  used: 'Używany',
   mint: 'Idealny',
   excellent: 'Bardzo dobry',
   good: 'Dobry',
@@ -164,6 +167,7 @@ function ItemContent({ itemId }) {
 
   const { data: sellerReviews = [] } = useQuery({
     queryKey: ['sellerReviews', item?.created_by],
+    select:rows=>rows.filter(r=>r.verified),
     queryFn: () => base44.entities.UserReview.filter({ seller_email: item.created_by, role: 'buyer_reviews_seller' }),
     enabled: !!item?.created_by
   });
@@ -249,11 +253,10 @@ function ItemContent({ itemId }) {
   }, [canonical, item, location.pathname, navigate]);
 
   useSeoMeta({
-    title: item?.title,
-    description: item
-      ? `${item.title} — kup na dzikitarg.pl. ${(item.description || '').slice(0, 120)}`
-      : undefined,
-    image: item ? getProductOgImageUrl(itemId) : item?.images?.[0],
+    enabled: Boolean(item),
+    title: item ? productTitle(item) : undefined,
+    description: item ? productDescription(item) : undefined,
+    image: item?.images?.[0],
     canonicalPath: canonical,
     type: 'product',
   });
@@ -546,7 +549,7 @@ function ItemContent({ itemId }) {
 
           {/* Location Map */}
           {(item.lat || item.city) && (
-            <LocationMap item={item} user={user} />
+            <React.Suspense fallback={<p>Ładowanie mapy…</p>}><LocationMap item={item} user={user} /></React.Suspense>
           )}
 
           {/* Seller */}

@@ -5,7 +5,10 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import NavigationTracker from '@/lib/NavigationTracker'
 import { pagesConfig } from './pages.config'
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { readingPages } from '../server/knowledge';
+import Knowledge from './pages/Knowledge';
+import { catalogPages } from '../server/catalogSeo';
+import { BrowserRouter as Router, Route, Routes, useLocation } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
@@ -16,15 +19,29 @@ import SiteMotion from './components/storefront/SiteMotion';
 import AppErrorBoundary from './lib/AppErrorBoundary';
 import { prototypeSite } from './lib/productPath';
 import Messages from './pages/Messages';
-import AdminPanel from './pages/AdminPanel';
+
+if (prototypeSite) {
+  function measureLanding() {
+    if (!window.dzikiLanding) return;
+    const source=window.dzikiLanding;
+    delete window.dzikiLanding;
+    base44.activity.source(source).catch(()=>{});
+  }
+  window.addEventListener('dzikitarg:landing',measureLanding);
+  window.dzikiCatalogPaths=new Set([...catalogPages,...readingPages].map(p=>p.path));
+  window.dispatchEvent(new Event('dzikitarg:catalog'));
+  measureLanding();
+}
+
 import Help from './pages/Help';
 import StudioDirectory from './pages/StudioDirectory';
 import StudioRoute from './pages/StudioRoute';
 import SellerProfile from './pages/SellerProfile';
 import ArtistPortfolio from './pages/ArtistPortfolio';
 import { StudioPreviewPage } from './components/seller/StudioPreview';
+import Pricing from './pages/Pricing';
 import Terms from './pages/Terms';
-import Stats from './pages/Stats';
+
 import CookiePolicy from './pages/CookiePolicy';
 import SellerTerms from './pages/SellerTerms';
 import PrivacyPolicy from './pages/PrivacyPolicy';
@@ -39,6 +56,9 @@ import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+
+const AdminPanel = React.lazy(() => import('./pages/AdminPanel'));
+const Stats = React.lazy(() => import('./pages/Stats'));
 import { LanguageProvider } from './i18n/LanguageContext';
 
 const { Pages, Layout, mainPage } = pagesConfig;
@@ -95,6 +115,7 @@ const AuthenticatedApp = () => {
   // Render the main app
   return (
     <>
+    <React.Suspense fallback={<p role="status">Ładowanie…</p>}>
     <Routes>
       <Route path="/login" element={standalone('Login', <Login />)} />
       <Route path="/register" element={standalone('Register', <Register />)} />
@@ -106,6 +127,8 @@ const AuthenticatedApp = () => {
           <MainPage />
         </LayoutWrapper>
       } />
+      {prototypeSite && readingPages.map(page=><Route key={page.path} path={page.path} element={<MarketplacePage name="Knowledge"><Knowledge page={page}/></MarketplacePage>}/>)}
+      {prototypeSite && catalogPages.map(page => <Route key={page.path} path={page.path} element={<MainPage />} />)}
       {prototypeSite && <Route path="/inspiracje/:token/" element={standalone('Inspirations', <SharedList />)} />}
       {prototypeSite && <Route path="/produkt/:slug" element={<ItemDetail />} />}
       {Object.entries(Pages).map(([path, Page]) => (
@@ -126,6 +149,7 @@ const AuthenticatedApp = () => {
       <Route path="/SellerProfile" element={prototypeSite ? <StudioRoute /> : <LayoutWrapper currentPageName="SellerProfile"><SellerProfile /></LayoutWrapper>} />
       <Route path="/ArtistPortfolio/podglad" element={<StudioPreviewPage user={currentUser}/>} />
       <Route path="/ArtistPortfolio" element={<LayoutWrapper currentPageName="ArtistPortfolio"><ArtistPortfolio /></LayoutWrapper>} />
+      <Route path="/Cennik" element={standalone('Cennik',<Pricing/>)} />
       <Route path="/Terms" element={<LayoutWrapper currentPageName="Terms"><Terms /></LayoutWrapper>} />
       <Route path="/Stats" element={<LayoutWrapper currentPageName="Stats"><Stats /></LayoutWrapper>} />
       <Route path="/CookiePolicy" element={<LayoutWrapper currentPageName="CookiePolicy"><CookiePolicy /></LayoutWrapper>} />
@@ -139,10 +163,25 @@ const AuthenticatedApp = () => {
       <Route path="/dashboard/admin" element={<LayoutWrapper currentPageName="AdminPanel"><AdminPanel /></LayoutWrapper>} />
       <Route path="*" element={standalone('NotFound', <PageNotFound />)} />
     </Routes>
+    </React.Suspense>
     </>
   );
 };
 
+
+// Keep the initial server data until React navigates to a different document.
+function SeoNavigation() {
+  const { pathname, search } = useLocation();
+  const page = new URLSearchParams(search).get('strona');
+  React.useLayoutEffect(() => {
+    return () => {
+      document.getElementById('catalog-schema')?.remove();
+      document.querySelector('link[rel="canonical"]')?.remove();
+      document.querySelector('meta[name="robots"]')?.setAttribute('content', 'index, follow, max-image-preview:large');
+    };
+  }, [pathname, page]);
+  return null;
+}
 
 function App() {
 
@@ -150,6 +189,7 @@ function App() {
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
         <Router>
+          {prototypeSite && <SeoNavigation />}
           <NavigationTracker />
           {prototypeSite ? <LanguageProvider><AppErrorBoundary><SiteMotion><AuthenticatedApp /></SiteMotion></AppErrorBoundary></LanguageProvider> : <AuthenticatedApp />}
         </Router>

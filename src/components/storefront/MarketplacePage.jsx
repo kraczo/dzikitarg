@@ -1,3 +1,4 @@
+import { catalogHref } from '../../../server/catalogSeo';
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -11,7 +12,7 @@ import './subpages.css';
 import './interiors.css';
 
 const titles = {
-  ...readingTitles, Inspirations:'Lista inspiracji', ForCreators:'Dla twórców', About:'O nas', Search:'Wyszukiwanie', Favorites:'Ulubione',
+  ...readingTitles, Knowledge:'Poradniki', Cennik:'Cennik', Inspirations:'Lista inspiracji', ForCreators:'Dla twórców', About:'O nas', Search:'Wyszukiwanie', Favorites:'Ulubione',
   Archive:'Archiwum', Profile:'Moje konto', EditProfile:'Edycja profilu', CreateItem:'Dodaj ofertę',
   EditItem:'Edycja oferty', Checkout:'Zamówienie', Messages:'Wiadomości', MyOrders:'Moje zakupy', MySales:'Moja sprzedaż',
   ArtistPortfolio:'Portfolio', Stats:'Statystyki', AdminPanel:'Panel administracyjny', Polecane:'Polecane',
@@ -28,7 +29,7 @@ export default function MarketplacePage({name, children}) {
   const reading = name in readingTitles;
   const admin = user?.role === 'admin';
   const account = !!user && (name in accountPages || (admin && name === 'AdminPanel'));
-  const catalog = params => navigate('/?' + new URLSearchParams(params));
+  const catalog = params => navigate(catalogHref(new URLSearchParams(params)));
   return <div className="workshop subpage-shell">
     <StorefrontHeader user={user} query="" onSearch={q=>q ? catalog({q}) : navigate('/')}
       onPick={(kategoria,typ)=>catalog(typ ? {kategoria,typ} : {kategoria})}/>

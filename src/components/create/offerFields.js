@@ -31,6 +31,8 @@ export async function uploadPhoto(file) {
 }
 
 export const conditions = [
+  { id: 'new', label: 'Nowy' },
+  { id: 'used', label: 'Używany' },
   { id: 'mint', label: 'Idealny' },
   { id: 'excellent', label: 'Bardzo dobry' },
   { id: 'good', label: 'Dobry' },

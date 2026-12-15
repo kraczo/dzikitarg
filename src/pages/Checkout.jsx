@@ -23,6 +23,7 @@ const shippingMethods = [
 ];
 
 const paymentMethods = [
+  { id: 'stripe', label: 'Karta lub BLIK', icon: CreditCard, desc: 'Bezpieczna płatność w Stripe' },
   { id: 'blik', label: 'BLIK na telefon', icon: Smartphone, desc: 'Przelew na numer telefonu sprzedawcy' },
   { id: 'transfer', label: 'Przelew bankowy', icon: CreditCard, desc: 'Przelew na rachunek sprzedawcy' },
 ];
@@ -150,6 +151,7 @@ function OrderForm({ itemId, requestedSize }) {
       if (['payment_method_unavailable','checkout_quote_changed'].includes(error.message)) refetch();
     },
     onSuccess: result => {
+      if (result.checkout_url) { window.location.assign(result.checkout_url); return; }
       setReceipt(result);
       window.dispatchEvent(new CustomEvent('dzikitarg:purchase', { detail: {
         transaction_id: result.id, item_id: result.item_id, quantity: result.quantity,
@@ -426,7 +428,7 @@ function OrderForm({ itemId, requestedSize }) {
         {summary}
         <div className="bg-[#2d2a26] rounded-xl p-3">
           <p className="text-xs text-[#8b8580]">
-            {selectedMethod ? 'Dane do przelewu zobaczysz od razu po zamówieniu.' : 'Dane do wpłaty prześle sprzedawca.'}
+            {paymentMethod === 'stripe' ? 'Po złożeniu zamówienia zapłacisz w Stripe.' : selectedMethod ? 'Dane do przelewu zobaczysz od razu po zamówieniu.' : 'Dane do wpłaty prześle sprzedawca.'}
           </p>
         </div>
 

@@ -6,36 +6,39 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import RatingStars from './RatingStars';
 
-export default function ReviewModal({ open, onClose, order, item, currentUser, role }) {
+export default function ReviewModal({ open, onClose, order, item, role }) {
   // role: 'buyer_reviews_seller' | 'seller_reviews_buyer'
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
+  const [photo,setPhoto]=useState(null);
+  const [uploaded,setUploaded]=useState(null);
   const queryClient = useQueryClient();
 
-  const reviewedEmail = role === 'buyer_reviews_seller' ? item?.created_by : order?.buyer_email;
   const reviewedName = role === 'buyer_reviews_seller' ? (item?.created_by || 'Sprzedający') : (order?.buyer_name || 'Kupujący');
 
   const submitReview = useMutation({
     mutationFn: async () => {
+      let url=uploaded;
+      if(photo && !url){
+        url=(await base44.integrations.Core.UploadFile({file:photo})).file_url;
+        setUploaded(url);
+      }
       await base44.entities.UserReview.create({
         order_id: order.id,
-        seller_email: role === 'buyer_reviews_seller' ? reviewedEmail : currentUser.email,
-        buyer_email: role === 'seller_reviews_buyer' ? reviewedEmail : currentUser.email,
-        reviewer_email: currentUser.email,
-        reviewer_name: currentUser.full_name,
+        photo:url||undefined,
         role,
         rating,
         comment: comment.trim()
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(['reviews']);
-      queryClient.invalidateQueries(['sellerReviews']);
+      for(const key of ['reviews','sellerReviews','studioTrust','allReviews']) queryClient.invalidateQueries({queryKey:[key]});
       onClose(true);
     }
   });
 
   const handleClose = () => {
+    if(submitReview.isPending) return;
     setRating(0);
     setComment('');
     onClose(false);
@@ -43,7 +46,7 @@ export default function ReviewModal({ open, onClose, order, item, currentUser, r
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="bg-[#1a1a1a] border-[#3d3a35] max-w-sm">
+      <DialogContent className="bg-[#1a1a1a] border-[#3d3a35] max-w-sm max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-[#f5f0e8]">Oceń transakcję</DialogTitle>
         </DialogHeader>
@@ -77,7 +80,13 @@ export default function ReviewModal({ open, onClose, order, item, currentUser, r
           </div>
 
           {/* Comment */}
-          <Textarea
+          {role==='buyer_reviews_seller' && <label className="block text-sm text-[#f5f0e8]">
+            Zdjęcie pracy (opcjonalne)
+            <input disabled={submitReview.isPending} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif" className="block w-full mt-2" onChange={e=>{setPhoto(e.target.files?.[0]||null);setUploaded(null);}}/>
+            <span className="block mt-2">Ocena sprzedawcy, komentarz i zdjęcie będą publiczne. Pomiń dane osobowe i etykietę adresową.</span>
+          </label>}
+          {submitReview.isError && <p role="alert" className="text-sm text-red-300">{submitReview.error.status===409?'To zamówienie ma już ocenę.':'Nie zapisano opinii. Sprawdź status zamówienia i rozmiar zdjęcia (do 10 MB).'}</p>}
+          <Textarea maxLength={1200}
             aria-label="Komentarz (opcjonalnie)"
             value={comment}
             onChange={(e) => setComment(e.target.value)}

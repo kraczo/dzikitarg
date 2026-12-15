@@ -67,6 +67,7 @@ enum ShippingMethod {
   PICKUP
 }
 enum PaymentType {
+  LISTING_CREDITS
   PROMOTE
   FEATURE
   PORTFOLIO
@@ -88,6 +89,10 @@ enum MfaType {
 }
 
 model User {
+  stripeAccountId String? @unique @map("stripe_account_id")
+  stripeReady Boolean @default(false) @map("stripe_ready")
+  proEnabled Boolean @default(false) @map("pro_enabled")
+  listingCredits Int @default(0) @map("listing_credits")
   id                   String     @id @default(cuid())
   legacyId             String?    @unique @map("legacy_id")
   email                String     @unique
@@ -239,6 +244,8 @@ model MfaFactor {
 }
 
 model Item {
+  promotedUntil DateTime? @map("promoted_until")
+  commissionBps Int @default(0) @map("commission_bps")
   id          String        @id @default(cuid())
   legacyId    String?       @unique @map("legacy_id")
   sellerId    String        @map("seller_id")
@@ -274,6 +281,7 @@ model Item {
   orders      Order[]
   payments    PromotePayment[]
   liveCurrentIn LiveAuction[] @relation("live_current_item")
+  @@index([sellerId, createdAt], map: "items_seller_publication")
   @@index([sellerId, status])
   @@index([category, status])
   @@index([createdAt])
@@ -383,6 +391,9 @@ model Message {
 }
 
 model Order {
+  stripeSessionId String? @unique @map("stripe_session_id")
+  stripeUrl String? @map("stripe_url")
+  platformFeeGrosz Int @default(0) @map("platform_fee_grosz")
   id              String             @id @default(cuid())
   legacyId        String?            @unique @map("legacy_id")
   itemId          String             @map("item_id")
@@ -411,6 +422,8 @@ model Order {
   pickupPointAddress String?        @map("pickup_point_address")
   paczkomatId     String?            @map("paczkomat_id")
   additionalTrackingNumbers String[] @default([]) @map("additional_tracking_numbers")
+  markedShippedAt DateTime? @map("marked_shipped_at")
+  promisedLead String? @map("promised_lead")
   trackingEmailDueAt DateTime? @map("tracking_email_due_at")
   paymentConfirmedAt DateTime? @map("payment_confirmed_at")
   trackingNumber  String?            @map("tracking_number")
@@ -457,6 +470,8 @@ model PromoCode {
 }
 
 model PromotePayment {
+  credits Int @default(0)
+  termsVersion String? @map("terms_version")
   id              String        @id @default(cuid())
   legacyId        String?       @unique @map("legacy_id")
   itemId          String?       @map("item_id")
@@ -516,7 +531,19 @@ model UserFollow {
   @@map("user_follows")
 }
 
+model CatalogCount {
+  day DateTime @db.Date
+  source String
+  status Int
+  hits Int @default(1)
+
+  @@id([day, source, status])
+  @@map("catalog_counts")
+}
+
 model UserReview {
+  photoId String? @map("photo_id")
+  photo StoredFile? @relation(fields: [photoId], references: [id], onDelete: SetNull)
   id          String   @id @default(cuid())
   legacyId    String?  @unique @map("legacy_id")
   orderId     String?  @map("order_id")
@@ -538,6 +565,7 @@ model UserReview {
 }
 
 model StoredFile {
+  reviews UserReview[]
   id           String   @id @default(cuid())
   legacyUrl    String?  @unique @map("legacy_url")
   storageKey   String   @unique @map("storage_key")

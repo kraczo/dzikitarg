@@ -1,3 +1,4 @@
+import { feeTerms, changeTerms, externalPromotion, } from '../../server/marketplaceTerms';
 import { prototypeSite } from '@/lib/productPath';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -24,7 +25,7 @@ const sections = [
     title: '§3. Publikowanie ofert',
     items: [
       'Sprzedający może wystawiać wyłącznie przedmioty, których jest właścicielem lub posiada prawo do ich sprzedaży.',
-      'Oferta musi zawierać: prawdziwy opis produktu, aktualne zdjęcia produktu, rzeczywisty stan przedmiotu, cenę sprzedaży.',
+      'W ofercie sprzedawca wskazuje, czy działa jako przedsiębiorca czy osoba prywatna, podaje prawdziwy opis, aktualne zdjęcia, stan i cenę. Przedsiębiorca udostępnia kupującemu dane firmy, adres i kontakt, warunki dostawy, reklamacji i odstąpienia oraz informację o wyjątkach dotyczących danej rzeczy.',
       'Zabrania się publikowania ofert: niezgodnych z prawem, naruszających prawa autorskie, zawierających podróbki, dotyczących broni/narkotyków/materiałów niebezpiecznych, zawierających treści obraźliwe lub dyskryminujące.',
       'Administrator ma prawo usunąć ofertę naruszającą regulamin bez wcześniejszego ostrzeżenia.',
     ]
@@ -62,11 +63,7 @@ const sections = [
   },
   {
     title: '§8. Opłaty i prowizje',
-    items: [
-      'Publikowanie ofert może być bezpłatne lub płatne zgodnie z aktualnym cennikiem dzikitarg.pl.',
-      'dzikitarg.pl może pobierać prowizję od sprzedaży lub opłaty za dodatkowe usługi promocyjne.',
-      'Aktualny cennik publikowany jest na stronie internetowej platformy.',
-    ]
+    items: feeTerms
   },
   {
     title: '§9. System ocen i opinii',
@@ -84,29 +81,15 @@ const sections = [
   },
   {
     title: '§11. Ograniczenie odpowiedzialności dzikitarg.pl',
-    items: [
-      'dzikitarg.pl nie gwarantuje sprzedaży wystawionych produktów.',
-      'dzikitarg.pl nie odpowiada za: jakość oferowanych produktów, przebieg transakcji, niewykonanie umowy przez Kupującego lub Sprzedającego, utracone korzyści użytkowników.',
-    ]
+    items: ['Sprzedawca odpowiada za oferowany produkt, dostawę i prawa kupującego. Operator odpowiada za prawidłowe wykonanie zamówionych usług portalu. Szczegóły reklamacji i odstąpienia określa regulamin serwisu.']
   },
   {
     title: '§12. Promocja twórców i wykorzystanie prac',
-    items: [
-      'dzikitarg.pl zastrzega sobie prawo do publikowania prac, dzieł oraz zdjęć zamieszczonych przez Sprzedającego w Serwisie na własnych profilach w mediach społecznościowych oraz innych kanałach promocyjnych prowadzonych przez platformę.',
-      'Celem takiej publikacji jest promocja danego twórcy (artysty, rękodzielnika) oraz samej platformy dzikitarg.pl.',
-      'Publikacja obejmuje prezentowanie prac wraz z oznaczeniem autorstwa (imię lub nazwa twórcy oraz odnośnik do profilu lub oferty w Serwisie).',
-      'dzikitarg.pl nie nabywa praw autorskich do prac Sprzedającego — wykorzystanie ma charakter wyłącznie promocyjny, niewyłączny i nieograniczony w czasie trwania konta w Serwisie.',
-      'Sprzedający może w każdej chwili wnioskować o zaprzestanie publikacji jego prac w mediach społecznościowych platformy, kontaktując się z Administratorem drogą elektroniczną.',
-    ]
+    items: externalPromotion
   },
   {
     title: '§13. Postanowienia końcowe',
-    items: [
-      'Administrator może zmieniać niniejszy Regulamin.',
-      'O zmianach użytkownicy zostaną poinformowani poprzez publikację nowej wersji dokumentu na stronie.',
-      'W sprawach nieuregulowanych zastosowanie mają przepisy prawa polskiego.',
-      'Regulamin obowiązuje od dnia 29.05.2026 r.',
-    ]
+    items: changeTerms
   },
 ];
 
@@ -128,9 +111,10 @@ export default function SellerTerms() {
         <div className="text-center mb-8">
           <h2 className="text-2xl font-bold text-[#c4a77d] mb-1">REGULAMIN SPRZEDAJĄCEGO</h2>
           <p className="text-3xl font-bold text-[#f5f0e8]">dzikitarg.pl</p>
-          <p className="text-xs text-[#6b6560] mt-2">Data obowiązywania: 29.05.2026 r.</p>
+          <p className="text-xs text-[#6b6560] mt-2">Warunki opłat od 1 stycznia 2027 r.</p>
         </div>
 
+        <a className="underline" href="/Cennik">Cennik i warianty publikacji</a>
         {sections.map((section, si) => (
           <div key={si} className="bg-[#2d2a26] rounded-xl p-4">
             <h3 className="text-[#c4a77d] font-bold text-base mb-3">{section.title}</h3>
@@ -144,8 +128,8 @@ export default function SellerTerms() {
                 <li className="flex gap-2">
                   <span className="text-[#c4a77d]/40 flex-shrink-0 text-sm">2.</span>
                   <div className="bg-[#1a1a1a] rounded-lg p-3 text-sm text-[#c4a77d]/80 space-y-1 flex-1">
-                    <p className="font-semibold">Galeria Żywa</p>
-                    <p>Biłgoraj, Polska</p>
+                    <p className="font-semibold">Galeria Żywa – Michał Różański</p>
+                    <p>ul. Tadeusza Kościuszki 33, 23-400 Biłgoraj</p>
                     <p>NIP: 9182067597</p>
                     <p>E-mail: <a href="mailto:rouzez81@gmail.com" className="underline text-[#c4a77d]">rouzez81@gmail.com</a></p>
                   </div>

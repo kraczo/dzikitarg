@@ -36,6 +36,13 @@ export default function OfferSuggestion({ photos, autoPhotos, categories, data, 
       if (!current.category) changes.category = group.id;
       if (sub) changes.subcategory = sub.id;
     }
+    const existing = current.workshop?.photos || [];
+    const captions = ids.flatMap((id,index)=>{
+      const src=photos.find(photo=>mediaId(photo)===id);
+      const alt=suggestion.alts?.[index];
+      return src && alt && !existing.some(p=>p.src===src && p.alt) ? [{src,alt,process:existing.find(p=>p.src===src)?.process}] : [];
+    });
+    if(captions.length) changes.workshop={...current.workshop,photos:[...existing.filter(p=>!captions.some(c=>c.src===p.src)),...captions]};
     return changes;
   }
 
@@ -61,6 +68,8 @@ export default function OfferSuggestion({ photos, autoPhotos, categories, data, 
   const fields = additions(data);
   if (!Object.keys(fields).length) return null;
   return panel(<>
+    {suggestion.phrases?.length>0 && <p>Jak kupujący może szukać tej pracy? {suggestion.phrases.filter(Boolean).join(' · ')}</p>}
+    {fields.workshop && <details><summary>Opisy zdjęć do sprawdzenia</summary>{fields.workshop.photos.filter(p=>photos.includes(p.src)).map(p=><p key={p.src}>{photos.indexOf(p.src)+1}. {p.alt}</p>)}</details>}
     {fields.title && <p>{fields.title}</p>}
     {fields.description && <p>{fields.description}</p>}
     {(fields.category || fields.subcategory) && <p>Kategoria: {group.label}{sub && ' › ' + sub.label}</p>}

@@ -2,7 +2,8 @@ import { matchesListingCategory } from '../../server/listingCategories';
 import { prototypeSite as isPrototype } from '@/lib/productPath';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 
-import { useSearchParams } from 'react-router-dom';
+import { catalogParams, catalogMeta, pageForParams, pageNumber } from '../../server/catalogSeo';
+import { useSearchParams, useLocation } from 'react-router-dom';
 import { categories, catalogCategory } from '../components/storefront/catalog';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -18,6 +19,7 @@ import SiteFooter from '../components/home/SiteFooter';
 import { CITY_COORDS, haversineDistance } from '../lib/cityCoords';
 import { trackSearch, trackCategory, getPreferences } from '../lib/useUserPreferences';
 import { useSeoMeta, getCategoryOgImageUrl } from '../lib/useSeoMeta';
+import {studioName,studioPath} from '@/lib/studioPath';
 import Storefront from '../components/storefront/Storefront';
 
 const PAGE_SIZE = 40;
@@ -31,7 +33,11 @@ export default function Home() {
   const [page, setPage] = useState(1);
   const [shuffleSeed] = useState(() => Math.random());
 
-  useSeoMeta({
+  const [queryParams] = useSearchParams();
+  const { pathname } = useLocation();
+  const params = catalogParams(pathname, queryParams);
+  const catalogPage = pageForParams(params);
+  useSeoMeta(isPrototype ? catalogMeta(catalogPage, pageNumber(params)) : {
     title: selectedCategory
       ? `${selectedCategory.charAt(0).toUpperCase() + selectedCategory.slice(1)} – Polskie Rękodzieło`
       : 'Polskie rękodzieło',
@@ -62,7 +68,6 @@ export default function Home() {
     base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
-  const [params] = useSearchParams();
   const browseCategory = catalogCategory(params.get('kategoria'), params.get('typ'));
   const categoryId = isPrototype && !params.has('kolekcja') && categories.includes(browseCategory) ? browseCategory.id : null;
   const { data: items = [], isLoading: itemsLoading, isError: itemsFailed, refetch: retryItems } = useQuery({
@@ -103,6 +108,7 @@ export default function Home() {
     const map = {};
     users.forEach(u => {
       map[u.id] = {
+        studio:u.has_public_studio ? {name:studioName(u),path:studioPath(u)} : null,
         name: u.display_name || u.full_name || (u.email ? u.email.split('@')[0] : ''),
         avatar: u.avatar_url || null,
       };
@@ -282,7 +288,7 @@ export default function Home() {
   };
 
   if (isPrototype) {
-    return <Storefront categoryItems={Boolean(categoryId)} items={items} loading={itemsLoading} failed={itemsFailed} retry={retryItems}
+    return <Storefront params={params} catalogPage={catalogPage} categoryItems={Boolean(categoryId)} items={items} loading={itemsLoading} failed={itemsFailed} retry={retryItems}
       user={user} favorites={favoriteItemIds} favoriteCounts={favoritesCountMap} creators={creatorMap} />;
   }
 

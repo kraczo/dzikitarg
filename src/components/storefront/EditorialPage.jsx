@@ -1,3 +1,4 @@
+import { aboutFacts } from '../../../server/knowledge';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
@@ -24,6 +25,7 @@ export default function EditorialPage({sections, creators = false}) {
           {section.groups && <dl>{section.groups.map(g=><div key={g.name}><dt>{g.name}</dt><dd>{g.desc}</dd></div>)}</dl>}
         </div>
       </section>)}
+      {!creators && <>{aboutFacts.map(([heading,text])=><section key={heading} className="story-chapter"><h2>{heading}</h2><div><p>{text}</p></div></section>)}<Link className="story-action" to="/poradniki/">Poradniki dla kupujących →</Link></>}
       {creators && <section className="story-close"><div><h2>Dołącz do dzikitarg.pl</h2><p>Opowiedz swoją historię. Znajdź ludzi, którzy docenią to, co tworzysz.</p></div><Link className="story-action" to={action}>{label}<ArrowUpRight size={18}/></Link></section>}
     </article>
   </main>;

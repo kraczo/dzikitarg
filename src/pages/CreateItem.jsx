@@ -23,7 +23,7 @@ import { formVariants, categoriesWithOriginal, categoryFields, mainCategories, u
 
 import { OfferDraft, useOfferAutosave } from '@/components/create/OfferDraft';
 
-import { emptyWorkshop } from '@/lib/workshop';
+import { emptyWorkshop, workshopForImages } from '@/lib/workshop';
 
 const emptyFields = {
   workshop: emptyWorkshop,
@@ -78,6 +78,9 @@ export default function CreateItem() {
 function CreateForm({ source, session, account }) {
   const navigate = useNavigate();
   const client = useQueryClient();
+  const billing = useQuery({queryKey:['sellerBilling',account],queryFn:base44.payments.seller});
+  const config = useQuery({queryKey:['paymentConfig'],queryFn:base44.payments.config});
+  const [choice,setChoice] = useState('');
   const restored = session?.restored;
   const [formData, setFormData] = useState(() => {
     if (restored) {
@@ -149,7 +152,7 @@ function CreateForm({ source, session, account }) {
   const createItem = useMutation({
     mutationFn: async () => {
       const item = await base44.entities.Item.create({
-        ...(prototypeSite ? {workshop:formData.workshop} : {}),
+        ...(prototypeSite ? {workshop:workshopForImages(formData.workshop,images)} : {}),
         ...(prototypeSite && type === 'listing' && supportsSizes(formData.subcategory) ? {size_variants:formVariants(formData)} : {}),
         title: formData.title,
         description: formData.description,
@@ -171,7 +174,7 @@ function CreateForm({ source, session, account }) {
         province: formData.province || undefined,
         lat: formData.isTown !== false && formData.city ? CITY_COORDS[formData.city]?.lat : undefined,
         lng: formData.isTown !== false && formData.city ? CITY_COORDS[formData.city]?.lng : undefined,
-        ai_used: aiUsed,
+        ai_used: aiUsed, billing_choice:choice,
       });
 
       if (type === 'auction') {
@@ -199,6 +202,7 @@ function CreateForm({ source, session, account }) {
       navigate(productPath(item), { replace: true });
     },
     onError: (error) => {
+      if (error.message === 'listing_limit_reached') billing.refetch();
       console.error('Error creating item:', error);
     }
   });
@@ -218,6 +222,14 @@ function CreateForm({ source, session, account }) {
     createItem.mutate();
   };
 
+  const publication = config.data && !config.data.portfolioFeeWaived && billing.data &&
+    <section><h2>Rozliczenie ogłoszenia</h2>
+      {billing.data.pro && type !== 'auction' ? <p>Pro · 6% od sprzedaży przez Stripe.</p> : billing.data.remaining > 0 ?
+        <p>Bezpłatne publikacje pozostałe w tym miesiącu: {billing.data.remaining} z 20.</p> :
+        <><p>Wykorzystano 20 bezpłatnych publikacji. <Link className="underline" to="/Cennik">Cennik i zakup dodatkowych ogłoszeń</Link></p>
+          {billing.data.credits > 0 && <label><input type="radio" checked={choice==='credit'} onChange={()=>setChoice('credit')}/> Wykorzystaj jedną zakupioną publikację (pozostało {billing.data.credits})</label>}
+          {type !== 'auction' && billing.data.connected && billing.data.commissionBps > 0 && <label><input type="radio" checked={choice===billing.data.commissionBps} onChange={()=>setChoice(billing.data.commissionBps)}/> Zapłacę {billing.data.commissionBps/100}% od sprzedaży przez Stripe</label>}</>}
+    </section>;
   const extraFields = <>
         {/* Tags */}
         <div>
@@ -318,7 +330,7 @@ function CreateForm({ source, session, account }) {
   if (prototypeSite) return <WorkshopOfferForm account={account} draftSaved={session.saved} data={formData} setData={setFormData} type={type} setType={setType}
     images={images} setImages={setImages} upload={uploadPhoto} categories={categoryOptions}
     busy={uploading} setBusy={setUploading} accepted={sellerTermsAccepted} setAccepted={setSellerTermsAccepted}
-    publish={createItem.mutate} pending={createItem.isPending} publishError={createItem.isError}>
+    publication={publication} publish={createItem.mutate} pending={createItem.isPending} publishError={createItem.isError}>
     {extraFields}
   </WorkshopOfferForm>;
 
@@ -555,7 +567,7 @@ function CreateForm({ source, session, account }) {
           </div>
         )}
 
-        {extraFields}
+        {publication}{extraFields}
 
         {/* Seller Terms */}
         <div>

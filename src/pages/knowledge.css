@@ -1,0 +1,11 @@
+.workshop .dt-guide{max-width:48rem;margin:auto;padding:clamp(1rem,4vw,4rem) 0 5rem}
+.workshop .dt-guide h1,.workshop .dt-guide h2{font-family:Georgia,serif;text-wrap:balance;line-height:1.13}
+.workshop .dt-guide h1{font-size:clamp(2.15rem,5vw,4rem);margin-block:1.5rem}
+.workshop .dt-guide h2{font-size:clamp(1.45rem,3vw,2rem);margin-bottom:.75rem}
+.workshop .dt-guide p{font-size:1.1rem;line-height:1.72}
+.workshop .dt-guide .dt-lead{font-size:1.25rem;margin-bottom:2.5rem}
+.workshop .dt-guide section,.workshop .dt-cover,.workshop .dt-guide nav{border-top:1px solid currentColor;padding-block:2rem}
+.workshop .dt-guide nav{display:flex;flex-wrap:wrap;gap:1.3rem}
+.workshop .dt-guide a:not(.dt-cover),.workshop .dt-cover:hover h2{text-decoration:underline;text-underline-offset:.25em}
+.workshop .dt-guide .dt-cover{display:grid;grid-template-columns:auto 1fr auto;gap:clamp(.65rem,2vw,2rem);color:inherit}
+.workshop .dt-guide .dt-cover span{font-size:1.3rem;font-variant-numeric:tabular-nums}

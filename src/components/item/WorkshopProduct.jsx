@@ -1,3 +1,5 @@
+import { craftFacts } from '../../../server/productSeo';
+import { giftPages, matchesGift, productCategory, catalogHref } from '../../../server/catalogSeo';
 import { formatGrosz, tariffs, effectiveSize } from '../../../server/shipping';
 import { soldItemLabel } from '@/lib/saleStatus';
 import { InspirationMembership } from '../item/InspirationMembership';
@@ -19,19 +21,22 @@ import ProductListPicker from './ProductListPicker';
 import SizePicker from './SizePicker';
 import ProductGallery from './ProductGallery';
 import SimilarItems from './SimilarItems';
-import LocationMap from './LocationMap';
+
 import CountdownTimer from '../ui/CountdownTimer';
 import './product.css';
 
+const LocationMap = React.lazy(() => import('./LocationMap'));
 const categoryNames = {handmade:'Rękodzieło', art:'Sztuka', collectibles:'Kolekcje', antiques:'Antyki', vehicles:'Pojazdy', furniture:'Meble', jewelry:'Biżuteria', clothing:'Odzież', electronics:'Elektronika', numismatics:'Numizmatyka', diy:'DIY'};
-const catalogUrl = params => '/?' + new URLSearchParams(params);
+const catalogUrl = params => catalogHref(new URLSearchParams(params));
 const money = value => value == null ? 'Cena niepodana' : Number(value).toLocaleString('pl-PL') + ' zł';
 
 export default function WorkshopProduct({ item, user, seller, favorite, save, follow, toggleFollow, contact, negotiate, buy, bid, condition, era, reviewCount, soldCount }) {
   const navigate = useNavigate();
   const [mapOpen, setMapOpen] = useState(false);
   const variants = item.size_variants || [];
-  const [selectedSize, setSelectedSize] = useState('');
+  const {search, state} = useLocation();
+  const requestedSize = new URLSearchParams(search).get('rozmiar');
+  const [selectedSize, setSelectedSize] = useState(() => variants.some(row => row.size === requestedSize) ? requestedSize : '');
   const selected = variants.find(option => option.size === selectedSize);
   const [ended, setEnded] = useState(false);
   const isAuction = item.type === 'auction';
@@ -56,7 +61,6 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
   const repeatedHeading = [firstLine,firstSentence].find(part=>part && titleKeys.includes(headingKey(part)));
   const description = repeatedHeading ? rawDescription.slice(repeatedHeading.length).trimStart() : rawDescription;
   const intro = repeatedHeading ? '' : firstSentence;
-  const {search, state} = useLocation();
   const listing = storefrontReturn(search || state?.listingSearch,item.id);
   const listingState = listing ? {...state,returnCard:listing.card} : state;
   const fromStudio = new URLSearchParams(search).get('z') === 'pracowni';
@@ -70,7 +74,10 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
   const studioLink = seller?.id ? studioPath(seller) + (fromStudio ?
     studioOfferSearch(search,studioOfferFilters(search)) + '#' + studioOfferAnchor(item.id) : '') : null;
   const MakerIdentity = studioLink ? Link : 'div';
-  const facts = [['Kategoria', category?.name || categoryNames[item.category]], ['Podkategoria', section], ['Stan', condition], ['Okres', era], ['Nr ogłoszenia', item.id.slice(-8).toUpperCase()]];
+  const d = item.workshop || {};
+  const process = d.photos?.filter(photo=>photo.process && item.images?.includes(photo.src)) || [];
+  const explore = [...productCategory(item),...giftPages.filter(p=>!isAuction && matchesGift(item,p.id))];
+  const facts = [...craftFacts(item),['Kategoria', category?.name || categoryNames[item.category]], ['Podkategoria', section], ['Stan', condition], ['Okres', era], ['Nr ogłoszenia', item.id.slice(-8).toUpperCase()]];
   return <InspirationMembership user={user}><div className="workshop product-detail">
     <StorefrontHeader user={user} query="" onSearch={q=>navigate(q ? catalogUrl({q}) : '/')} onPick={(kategoria,typ)=>navigate(catalogUrl(typ ? {kategoria,typ} : {kategoria}))} />
     <main className="product-wrap frame">
@@ -88,7 +95,7 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
         </>}
       </nav>
       <section className="spread" aria-labelledby="product-title">
-        <div><ProductGallery images={Array.isArray(item.images) ? item.images.filter(Boolean) : []} title={title} />
+        <div><ProductGallery workshop={d} images={Array.isArray(item.images) ? item.images.filter(Boolean) : []} title={title} />
           {item.status === 'sold' && item.workshop?.repeat && item.created_by !== user?.email &&
             <button className="buy-btn repeat-order" onClick={()=>contact(true)}>Zamów podobną pracę</button>}
         </div>
@@ -137,10 +144,15 @@ export default function WorkshopProduct({ item, user, seller, favorite, save, fo
       </section>
       <section className="story"><div><div className="overline">Opis przedmiotu</div><h2>{section === 'Kubki i filiżanki' && /kubek/i.test(title) ? 'O tym kubku' : 'O przedmiocie'}</h2></div>
         <div className="storycopy">{description && <p>{description}</p>}<dl>{facts.filter(([,value])=>value).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          {(d.story || process.length>0) && <div className="offer-process"><h3>Jak powstała ta praca</h3>{d.story && <p>{d.story}</p>}
+            {process.map(p=><img key={p.src} loading="lazy" src={p.src} alt={p.alt || title}/>)}</div>}
+          {d.question && d.answer && <details><summary>{d.question}</summary><p>{d.answer}</p></details>}
           {item.tags?.length > 0 && <p className="product-tags">{item.tags.map((tag,i)=><Link key={i} to={catalogUrl({q:tag})}>#{tag}</Link>)}</p>}
-          {(item.lat || item.city) && <details onToggle={e=>setMapOpen(e.currentTarget.open)}><summary>Lokalizacja{item.city && ' · ' + item.city}</summary>{mapOpen && <LocationMap item={item} user={user} />}</details>}
+          {(item.lat || item.city) && <details onToggle={e=>setMapOpen(e.currentTarget.open)}><summary>Lokalizacja{item.city && ' · ' + item.city}</summary>{mapOpen && <React.Suspense fallback={<p>Ładowanie mapy…</p>}><LocationMap item={item} user={user} /></React.Suspense>}</details>}
         </div>
       </section>
+      <nav className="occasion-links" aria-label="Odkryj więcej">{explore.map(p=><Link key={p.path} to={p.path}>{p.name}</Link>)}
+        {studioLink && <Link to={studioLink} state={state}>Więcej prac tego twórcy ↗</Link>}</nav>
       <SimilarItems item={item} workshop />
     </main><Footer />
   </div></InspirationMembership>;

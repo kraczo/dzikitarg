@@ -7,7 +7,7 @@ import WorkshopOfferForm from './WorkshopOfferForm';
 import { supportsSizes } from '../../../server/sizeVariants';
 import { formVariants, categoriesWithOriginal, categoryFields, conditions, mainCategories, uploadPhoto } from './offerFields';
 
-import { emptyWorkshop } from '@/lib/workshop';
+import { emptyWorkshop, workshopForImages } from '@/lib/workshop';
 import { OfferDraft, useOfferAutosave } from './OfferDraft';
 
 function initialFields(item) {
@@ -44,7 +44,8 @@ function Editor({ item, auction, session, account }) {
     mutationFn: () => {
       const patch = {};
       const before = original.fields;
-      if (JSON.stringify(before.workshop) !== JSON.stringify(data.workshop)) patch.workshop = data.workshop;
+      const details = workshopForImages(data.workshop,images);
+      if (JSON.stringify(before.workshop) !== JSON.stringify(details)) patch.workshop = details;
       for (const key of ['title', 'description', 'condition']) {
         if (before[key] !== data[key]) patch[key] = data[key];
       }
@@ -74,7 +75,7 @@ function Editor({ item, auction, session, account }) {
     },
   });
 
-  return <WorkshopOfferForm account={account} draftSaved={session.saved} editing data={data} setData={setData} type={item.type}
+  return <WorkshopOfferForm itemId={item.id} account={account} draftSaved={session.saved} editing data={data} setData={setData} type={item.type}
     auctionPrice={auction?.current_bid || auction?.starting_price || item.price}
     images={images} setImages={setImages} upload={uploadPhoto} categories={categories}
     busy={uploading} setBusy={setUploading} publish={save.mutate} pending={save.isPending} publishError={save.isError}>

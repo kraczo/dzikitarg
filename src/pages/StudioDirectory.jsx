@@ -1,3 +1,4 @@
+import { catalogHref } from '../../server/catalogSeo';
 import { listingCategories } from '../../server/listingCategories';
 import { currentCategoryName } from '../../server/wallDecor';
 import React, { useLayoutEffect, useMemo } from 'react';
@@ -75,7 +76,7 @@ export default function StudioDirectory() {
     card?.focus({preventScroll:true});
     (card || document.getElementById('katalog'))?.scrollIntoView({behavior:'instant', block:card ? 'center' : 'start'});
   }, [hash, isSuccess]);
-  const catalog = params=>navigate('/?'+new URLSearchParams(params));
+  const catalog = params=>navigate(catalogHref(new URLSearchParams(params)));
   return <div className="workshop">
     <StorefrontHeader user={user} query="" onSearch={q=>q?catalog({q}):navigate('/')} onPick={(kategoria,typ)=>catalog(typ?{kategoria,typ}:{kategoria})}/>
     <main className="directory frame"><nav className="trail" aria-label="Ścieżka nawigacji"><Link to={homeReturnUrl(state)} state={state}>Strona główna</Link><span>›</span>Pracownie</nav>

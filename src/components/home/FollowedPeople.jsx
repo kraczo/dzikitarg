@@ -64,7 +64,7 @@ export default function FollowedPeople({user, visible}) {
     const profile = profiles.find(p=>p.email===email);
     const name = profile?.full_name || email;
     const Identity = profile?.has_public_studio ? Link : 'div';
-    const ratings = reviews.filter(r=>r.seller_email===email);
+    const ratings = reviews.filter(r=>r.verified && r.seller_email===email);
     const average = ratings.length ? ratings.reduce((sum,r)=>sum+r.rating,0)/ratings.length : 0;
     return <article key={email} className={'bg-[#2d2a26] rounded-xl p-4 flex flex-wrap items-center gap-3' + (follow ? '' : ' removed-creator')}>
       {follow ? <Identity {...(profile?.has_public_studio ? {to:createPageUrl('SellerProfile?email=' + encodeURIComponent(email))} : {})} className="flex items-center gap-3 flex-1 min-w-0">

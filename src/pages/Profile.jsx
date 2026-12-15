@@ -239,6 +239,7 @@ export default function Profile() {
 
       {/* Admin link — only for admins, not visible in normal nav */}
       <div className="px-4 py-3">
+        <Link className="block rounded-xl p-4 underline" to="/Cennik">Cennik, konto Pro i płatności Stripe</Link>
         <Link to="/ArtistPortfolio" className="flex items-center gap-4 rounded-xl bg-[#2d2a26] p-4 text-[#f5f0e8] hover:bg-[#3d3a35]">
           <span className="text-2xl">🎨</span>
           <span className="flex-1"><strong className="block">{publishedStudio ? 'Moja pracownia' : 'Załóż pracownię'}</strong><small className="text-[#8b8580]">{publishedStudio ? 'Edytuj opis i zdjęcia pracowni' : 'Dodaj opis lub zdjęcia i opublikuj pracownię w katalogu'}</small></span>

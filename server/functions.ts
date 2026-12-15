@@ -33,7 +33,7 @@ export async function registerFunctionRoutes(app: FastifyInstance) {
       if (!code || !code.active || code.usesLeft === 0) return false;
       const claimed = await tx.promoCode.updateMany({ where: { id: code.id, active: true, ...(code.usesLeft == null ? {} : { usesLeft: { gt: 0 } }) }, data: { totalUses: { increment: 1 }, ...(code.usesLeft == null ? {} : { usesLeft: { decrement: 1 } }) } });
       if (claimed.count !== 1) return false;
-      await tx.item.update({ where: { id: item.id }, data: { promoted: true } }); return true;
+      await tx.item.update({ where: { id: item.id }, data: { promotedUntil: new Date(Date.now()+30*86400000) } }); return true;
     }, { isolationLevel: 'Serializable' });
     return { data: result ? { success: true } : { success: false, error: 'Nieprawidłowy lub wykorzystany kod.' } };
   });

@@ -1,3 +1,4 @@
+import { giftPages, matchesGift } from '../../../server/catalogSeo';
 import { listingCategories, matchesListingCategory } from '../../../server/listingCategories';
 import { wallDecorCategory } from '../../../server/wallDecor';
 
@@ -311,13 +312,13 @@ const legacyCeramics = oldFilters.find(category => category.id === 'ceramika');
 export const collections = [
   { id: 'nowosci', name: 'Nowo dodane', matches: () => true },
   { id: 'galeria-na-sciane', name: 'Galeria na ścianę', intro: 'Fotografie, plakaty i obrazy do domowej galerii.', label: 'Sztuka do domu', matches: i => /plakat|fotografi|obraz|painting|poster|_photo/i.test(i.title + ' ' + i.subcategory) && !/sculpture|rzeźba/i.test(i.title + ' ' + i.subcategory) },
-  { id: 'prezenty', name: 'Prezenty do 100 zł', matches: i => i.price > 0 && i.price <= 100 },
+  ...giftPages.map(page=>({...page,matches:i=>matchesGift(i,page.id)})),
   { id: 'poranna-kawa', name: 'Rytuał porannej kawy', label: 'Kubki i filiżanki', matches: i => (matchesListingCategory(i, 'handmade_ceramics', 'handmade_ceramics_mug') || inCategory(i, legacyCeramics, 'Kubki i filiżanki')) },
   { id: 'po-zmroku', name: 'Światło po zmroku', intro: 'Lampy i świeczniki do wnętrz po zachodzie słońca.', label: 'Lampy i świeczniki', matches: i => matchesListingCategory(i, 'handmade_lighting') || /świecznik|kominek/i.test(i.title) },
 ];
 
 export function availableListings(items) {
-  return items.filter(i => i.title && (!i.type || i.type === 'listing') && (!i.status || i.status === 'available') &&
+  return items.filter(i => i.title && i.quantity !== 0 && (!i.type || i.type === 'listing') && (!i.status || i.status === 'available') &&
     (['handmade','art'].includes(i.category) || /^(handmade|art)_/.test(i.subcategory || '')));
 }
 

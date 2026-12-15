@@ -6,9 +6,9 @@ import { useSeoMeta } from '@/lib/useSeoMeta';
 import { createPageUrl } from '../utils';
 import { ArrowLeft, Star, UserPlus, UserMinus, Package, MessageCircle, Palette, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import RatingStars from "../components/review/RatingStars";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+
+
+
 import ItemCard from '../components/home/ItemCard';
 import CreatorStudio from '../components/seller/CreatorStudio';
 import { studioName } from '@/lib/studioPath';
@@ -21,10 +21,6 @@ export default function SellerProfile({studio, previewPortfolio}) {
   const sellerEmail = studio?.email || params.get('email');
 
   const [activeTab, setActiveTab] = useState(params.get('tab') || 'listings');
-  const [showReviewModal, setShowReviewModal] = useState(false);
-  const [newRating, setNewRating] = useState(5);
-  const [newComment, setNewComment] = useState('');
-
   const { data: sessionUser } = useQuery({
     queryKey: ['currentUser'],
     queryFn: () => base44.auth.me().catch(() => null)
@@ -55,11 +51,9 @@ export default function SellerProfile({studio, previewPortfolio}) {
     enabled: !!sellerEmail
   });
 
-  const { data: reviews = [] } = useQuery({
-    queryKey: ['reviews', sellerEmail],
-    queryFn: () => base44.entities.UserReview.filter({ seller_email: sellerEmail, role: 'buyer_reviews_seller' }),
-    enabled: !!sellerEmail
-  });
+  const sellerId=studio?.seller?.id||sellerInfo?.id;
+  const {data:trust,isError:trustFailed}=useQuery({queryKey:['studioTrust',sellerId],queryFn:()=>base44.studioTrust(sellerId),enabled:!!sellerId && !previewPortfolio});
+  const reviews=trust?.reviews||[];
 
   const { data: followRecord } = useQuery({
     queryKey: ['follow', user?.email, sellerEmail],
@@ -95,24 +89,6 @@ export default function SellerProfile({studio, previewPortfolio}) {
     }
   });
 
-  const addReview = useMutation({
-    mutationFn: async () => {
-      await base44.entities.UserReview.create({
-        seller_email: sellerEmail,
-        reviewer_email: user.email,
-        reviewer_name: user.display_name || user.full_name || user.email,
-        rating: newRating,
-        comment: newComment
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({queryKey:['reviews', sellerEmail]});
-      setShowReviewModal(false);
-      setNewComment('');
-      setNewRating(5);
-    }
-  });
-
   const sellerName = studio ? studioName(studio.seller, portfolio) : sellerInfo?.display_name || sellerInfo?.full_name || sellerEmail;
   useSeoMeta({
     title: sellerName ? `${sellerName} – profil sprzedawcy` : 'Profil sprzedawcy',
@@ -122,8 +98,7 @@ export default function SellerProfile({studio, previewPortfolio}) {
 
   const soldItems = sellerItems.filter(i => i.status === 'sold');
   const activeItems = sellerItems.filter(i => i.status === 'available' && (!studio || (i.created_by === sellerEmail && (i.type === 'auction' || i.quantity !== 0))));
-  const avgRating = reviews.length ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1) : null;
-  const hasReviewed = reviews.some(r => r.reviewer_email === user?.email);
+  const avgRating = trust?.average;
   const isOwnProfile = user?.email === sellerEmail;
 
   if (!sellerEmail) return null;
@@ -140,7 +115,7 @@ export default function SellerProfile({studio, previewPortfolio}) {
       loading={itemsLoading} failed={itemsFailed} retry={reloadItems}
       follow={followRecord} followPending={toggleFollow.isPending} onFollow={()=>user ? toggleFollow.mutate() : login()}
       onContact={()=>user ? navigate('/Messages?'+new URLSearchParams({seller:sellerEmail,item_id:activeItems[0]?.id})) : login()}
-      reviews={reviews} reviewAllowed={!isOwnProfile && !hasReviewed} onReview={()=>user ? setShowReviewModal(true) : login()}
+      reviews={reviews} trust={trust} trustFailed={trustFailed} reviewAllowed={!isOwnProfile} onReview={()=>navigate('/MyOrders')}
       followersCount={followersCount} soldCount={soldItems.length} /> : <div className="min-h-screen pb-8">
       {/* Header */}
       <header className="sticky top-0 z-40 bg-[#1a1a1a]/95 backdrop-blur-lg border-b border-[#3d3a35] px-4 py-3">
@@ -179,7 +154,7 @@ export default function SellerProfile({studio, previewPortfolio}) {
               <div className="flex items-center gap-1 mt-1">
                 <Star className="w-4 h-4 fill-[#c4a77d] text-[#c4a77d]" />
                 <span className="text-[#c4a77d] font-semibold">{avgRating}</span>
-                <span className="text-[#8b8580] text-sm">({reviews.length} ocen)</span>
+                <span className="text-[#8b8580] text-sm">({trust.rated} ocen z zakupów)</span>
               </div>
             )}
           </div>
@@ -288,10 +263,10 @@ export default function SellerProfile({studio, previewPortfolio}) {
               <h3 className="text-[#f5f0e8] font-semibold">
                 Oceny ({reviews.length})
               </h3>
-              {!isOwnProfile && !hasReviewed && (
+              {!isOwnProfile && (
                 <Button
                   size="sm"
-                  onClick={() => user ? setShowReviewModal(true) : base44.auth.redirectToLogin()}
+                  onClick={() => navigate('/MyOrders')}
                   className="bg-[#c4a77d] hover:bg-[#d4b78d] text-[#1a1a1a] text-xs h-8"
                 >
                   Oceń
@@ -305,14 +280,14 @@ export default function SellerProfile({studio, previewPortfolio}) {
                 {reviews.map(review => (
                   <div key={review.id} className="bg-[#2d2a26] rounded-xl p-4">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="font-medium text-[#f5f0e8] text-sm">{review.reviewer_name}</span>
+                      <span className="font-medium text-[#f5f0e8] text-sm">{review.verified?'Potwierdzony zakup':'Opinia archiwalna'}</span>
                       <div className="flex items-center gap-1">
                         {[1, 2, 3, 4, 5].map(s => (
                           <Star key={s} className={`w-3.5 h-3.5 ${s <= review.rating ? 'fill-[#c4a77d] text-[#c4a77d]' : 'text-[#3d3a35]'}`} />
                         ))}
                       </div>
                     </div>
-                    {review.comment && <p className="text-[#8b8580] text-sm leading-relaxed">{review.comment}</p>}
+                    {review.photo && <img width="160" loading="lazy" src={review.photo} alt="Praca na zdjęciu kupującego"/>}{review.comment && <p className="text-[#8b8580] text-sm leading-relaxed">{review.comment}</p>}
                   </div>
                 ))}
               </div>
@@ -322,38 +297,7 @@ export default function SellerProfile({studio, previewPortfolio}) {
       </div>
 
     </div>}
-      {/* Review Modal */}
-      <Dialog open={showReviewModal} onOpenChange={setShowReviewModal}>
-        <DialogContent data-workshop-modal={studio ? true : undefined} className={studio ? "product-dialog" : "bg-[#1a1a1a] border-[#3d3a35] max-w-md"}>
-          <DialogHeader>
-            <DialogTitle className="text-[#f5f0e8]">Oceń sprzedawcę</DialogTitle>
-            <DialogDescription>{sellerName}</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 pt-2">
-            <RatingStars label="Ocena" value={newRating} onChange={setNewRating} />
-            <div>
-              <label htmlFor="studio-review-comment" className="block text-sm mb-2">Komentarz (opcjonalnie)</label>
-              <Textarea
-                id="studio-review-comment"
-                value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
-                placeholder="Napisz opinię..."
-                rows={4}
-                className="bg-[#2d2a26] border-none text-[#f5f0e8] resize-none"
-              />
-            </div>
-            <Button
-              onClick={() => addReview.mutate()}
-              disabled={addReview.isPending}
-              className="w-full h-11 bg-[#c4a77d] hover:bg-[#d4b78d] text-[#1a1a1a] font-bold"
-            >
-              {addReview.isPending ? (
-                <div className="w-5 h-5 border-2 border-[#1a1a1a] border-t-transparent rounded-full animate-spin" />
-              ) : 'Dodaj ocenę'}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+
     </>
   );
 }

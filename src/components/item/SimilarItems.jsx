@@ -7,8 +7,9 @@ import { Link } from 'react-router-dom';
 
 export default function SimilarItems({ item, workshop = false }) {
   const { data: similar = [] } = useQuery({
-    queryKey: ['similar', item?.id],
+    queryKey: ['similar', item?.id, workshop],
     queryFn: async () => {
+      if (workshop) return base44.catalog.similar(item.id);
       if (!item?.category) return [];
       // Fetch items in same category, excluding current
       const results = await base44.entities.Item.list('-created_date', 50);
@@ -36,9 +37,9 @@ export default function SimilarItems({ item, workshop = false }) {
   if (similar.length === 0) return null;
 
   if (workshop) return <section className="similar"><div className="similar-head"><h2>W podobnym stylu</h2><Link to="/">Odkrywaj rękodzieło ↗</Link></div>
-    <div className="related-grid">{similar.slice(0,4).map(s => <Link key={s.id} to={productPath(s)}>
+    <div className="related-grid">{similar.slice(0,4).map(s => <Link key={s.id} to={s.path || productPath(s)}>
       {s.images?.[0] && <img src={s.images[0]} alt="" loading="lazy" />}
-      <h3>{s.title}</h3><b>{s.price?.toLocaleString('pl-PL')} zł</b>{shippingLabel(s.workshop) && <p className="shipping-label">{shippingLabel(s.workshop)}</p>}
+      <h3>{s.title}</h3><b>{s.variants && 'od '}{s.price?.toLocaleString('pl-PL')} zł</b>{shippingLabel(s.workshop) && <p className="shipping-label">{shippingLabel(s.workshop)}</p>}
     </Link>)}</div></section>;
 
   return (

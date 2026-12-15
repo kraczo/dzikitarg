@@ -1,3 +1,4 @@
+import { visibilityReport, recordVisit } from './visibility.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
@@ -181,6 +182,13 @@ export function registerActivityRoutes(app: FastifyInstance) {
     return reply.code(204).send();
   });
 
+  app.get('/api/admin/seo', {preHandler:requireActivityAdmin}, visibilityReport);
+  app.post('/api/activity/source',{onRequest:app.csrfProtection,config:{rateLimit:{max:10,timeWindow:'1 minute'}}},async(request,reply)=>{
+    const source=z.enum(['ChatGPT','Claude','Perplexity','Gemini','Copilot','Pinterest']).safeParse((request.body as any)?.source);
+    if(!source.success) return reply.code(400).send({error:'invalid_source'});
+    await recordVisit('visit:'+source.data,200);
+    return reply.code(204).send();
+  });
   app.get('/api/admin/activity/accounts', {preHandler:requireActivityAdmin}, async (request, reply) => {
     const range = historyRange.safeParse(request.query);
     if (!range.success || range.data.from > range.data.to || range.data.to > warsawDate.format(new Date())) {

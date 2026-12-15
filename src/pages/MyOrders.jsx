@@ -55,7 +55,7 @@ export default function MyOrders() {
   const itemMap = items.reduce((acc, i) => { acc[i.id] = i; return acc; }, {});
 
   const canReview = (order) =>
-    (order.status === 'confirmed' || order.status === 'shipped' || order.status === 'delivered') &&
+    order.status === 'delivered' && order.payment_status==='paid' && !order.guest &&
     !reviewedOrderIds.has(order.id);
 
   return (
@@ -114,8 +114,9 @@ export default function MyOrders() {
 
                 {['confirmed', 'shipped', 'delivered'].includes(order.status) && <div className="text-sm space-y-1">
                   <p>W tym dostawa {Number(order.shipping_cost).toLocaleString('pl-PL')} zł</p>
-                  {order.payment_status === 'paid' && <p>Sprzedawca potwierdził wpłatę.</p>}
-                  {order.payment_status === 'pending' && <p>{order.payment_method === 'arrange' ? 'Sprzedawca prześle dane do wpłaty.' : 'Oczekuje na wpłatę.'} {order.guest
+                  {order.payment_status === 'paid' && <p>Wpłata potwierdzona.</p>}
+                  {order.checkout_url && <a className="underline" href={order.checkout_url}>Dokończ płatność w Stripe</a>}
+                  {order.payment_status === 'pending' && order.payment_method !== 'stripe' && <p>{order.payment_method === 'arrange' ? 'Sprzedawca prześle dane do wpłaty.' : 'Oczekuje na wpłatę.'} {order.guest
                     ? 'Dane do płatności otrzymasz e-mailem.'
                     : <Link className="underline" to={`/Messages?item_id=${encodeURIComponent(order.item_id)}&seller=${encodeURIComponent(order.seller_email)}`}>Wiadomości od sprzedawcy</Link>}</p>}
                 </div>}
@@ -148,7 +149,7 @@ export default function MyOrders() {
         <ReviewModal
           open={!!reviewTarget}
           onClose={(submitted) => {
-            if (submitted) queryClient.invalidateQueries(['myBuyerReviews', user?.email]);
+            if (submitted) queryClient.invalidateQueries({queryKey:['myBuyerReviews', user?.email]});
             setReviewTarget(null);
           }}
           order={reviewTarget.order}
