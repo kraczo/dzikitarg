@@ -6,7 +6,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, Gavel, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { buildSrcSet } from '@/lib/compressImage';
+import { cardImage } from '@/lib/compressImage';
 import { base44 } from '@/api/base44Client';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -119,7 +119,7 @@ export default function ItemCard({ item, cardId, detailState, auction, isFavorit
           type="button"
           disabled={favoritePending}
           aria-pressed={Boolean(liked)}
-          aria-label={(liked ? 'Usuń z ulubionych' : 'Dodaj do ulubionych') + ' · ' + item.title}
+          aria-label={(liked ? 'Usuń z ulubionych' : 'Dodaj do ulubionych') + ' · ' + item.title + (localCount > 0 ? ' · ' + localCount : '')}
           onClick={handleFavorite}
           className="absolute top-3 right-3 z-10 flex items-center gap-1 px-2 h-8 rounded-full bg-[#1a1a1a]/50 backdrop-blur-md transition-all active:scale-90 hover:bg-[#1a1a1a]/70"
         >
@@ -135,12 +135,9 @@ export default function ItemCard({ item, cardId, detailState, auction, isFavorit
         {!imgLoaded && <div className="absolute inset-0 bg-[#2d2a26] animate-pulse" />}
         {(() => {
           const src = images[currentImageIndex];
-          const srcset = buildSrcSet(src, [400, 800]);
           return (
             <img
-              src={src}
-              srcSet={srcset || undefined}
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 200px"
+              src={cardImage(src)}
               alt={item.title}
               loading="lazy"
               decoding="async"
@@ -201,7 +198,7 @@ export default function ItemCard({ item, cardId, detailState, auction, isFavorit
         </h3>
         {prototypeSite && !isAuction && item.workshop?.personalization && <p className="shipping-label">Personalizacja w cenie</p>}
         {prototypeSite && shippingLabel(item.workshop) && <p className="shipping-label">{shippingLabel(item.workshop)}</p>}
-        {showCreator && creatorName && <div className="prototype-maker-line">{creatorAvatar ? <img src={creatorAvatar} alt="" /> : <span className="prototype-maker-initial">{creatorName.slice(0, 1).toUpperCase()}</span>}<span>{creatorName}</span></div>}
+        {showCreator && creatorName && <div className="prototype-maker-line">{creatorAvatar ? <img src={creatorAvatar} alt="" loading="lazy" decoding="async" /> : <span className="prototype-maker-initial">{creatorName.slice(0, 1).toUpperCase()}</span>}<span>{creatorName}</span></div>}
         <div className="flex items-center gap-2">
           <p className="text-[#c4a77d] font-bold text-base">
             {price?.toLocaleString('pl-PL')} zł

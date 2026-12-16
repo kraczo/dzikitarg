@@ -23,6 +23,22 @@ async function get(path){
 const map=await get('/sitemap.xml');
 const paths=Array.from(map.body.matchAll(/<loc>(.*?)<\/loc>/g),m=>new URL(unescape(m[1])));
 if(map.status!==200 || !paths.length || paths.some(u=>u.origin!==origin))throw Error('Invalid sitemap');
+const verifyFeed=process.argv.includes('--feed');
+const prices=new Map();
+const excluded=[];
+let products=0;
+if(verifyFeed){
+  const feed=await get('/google/produkty.xml');
+  if(feed.status!==200)throw Error('Feed unavailable');
+  for(const [,row] of feed.body.matchAll(/<item>([\s\S]*?)<\/item>/g)){
+    const link=unescape(row.match(/<g:link>([^<]+)<\/g:link>/)?.[1]||'');
+    const price=Number(row.match(/<g:price>([\d.]+) PLN<\/g:price>/)?.[1]);
+    if(!link.startsWith(origin+'/produkt/') || !(price>0) || prices.has(link))throw Error('Invalid or duplicate feed entry: '+link);
+    prices.set(link,price);
+  }
+  if(!prices.size)throw Error('Empty feed');
+}
+const rows=prices.size;
 const listed=new Set(paths.map(u=>u.pathname+u.search));
 const queue=new Set(listed),pages=[],titles=new Map(),edges=new Map(),copies=[],similar=[];
 for (const path of queue){
@@ -42,8 +58,22 @@ for (const path of queue){
   if(!titles.has(key)) titles.set(key,[]);
   titles.get(key).push(path);
   const schema=body.match(/id="catalog-schema" type="application\/ld\+json">([^<]+)</)?.[1];
+  const detail=path.startsWith('/produkt/');
+  if(detail && !schema)flags.push('Missing JSON-LD');
   if(schema)try{
     const product=JSON.parse(schema).find(s=>s['@type']==='Product');
+    if(detail){
+      const offers=[product?.offers].flat().filter(Boolean);
+      if(!product?.name || !product?.image?.length || !product.description || product.url!==origin+path || !offers.length)flags.push('Incomplete Product');
+      else products++;
+      for(const offer of offers){
+        if(offer['@type']!=='Offer' || !(Number(offer.price)>0) || offer.priceCurrency!=='PLN' || !offer.availability?.endsWith('/InStock'))flags.push('Offer');
+        if(!verifyFeed)continue;
+        if(!prices.has(offer.url))excluded.push(offer.url);
+        else if(prices.get(offer.url)!==Number(offer.price))flags.push('Feed price');
+        prices.delete(offer.url);
+      }
+    }
     if(product?.description) {
       const words=shingles(product.description);
       for(const row of copies)if(similarCopy(row.words,words))similar.push([row.path,path]);
@@ -70,7 +100,8 @@ for(const p of pages){
 }
 const summary={listed:listed.size,duplicates:paths.length-listed.size,checked:pages.length,
   problems:pages.filter(p=>p.flags.length).map(p=>[p.path,p.flags]),outsideMap:[...edges.keys()].filter(p=>!queue.has(p)),
+  products,...(verifyFeed?{feedRows:rows,excluded,unmatched:[...prices.keys()]}:{}),
   singleSource:pages.filter(p=>p.inbound.length===1).map(p=>p.path),similar};
 console.log(JSON.stringify(summary,null,2));
 if(option('--out'))await writeFile(option('--out'),JSON.stringify({time:new Date().toISOString(),summary,pages},null,2),{mode:0o600});
-if(summary.problems.length || summary.duplicates)process.exitCode=1;
+if(summary.problems.length || summary.duplicates || prices.size)process.exitCode=1;

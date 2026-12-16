@@ -1,3 +1,4 @@
+import { compressImage } from '@/lib/compressImage';
 import DeliveryAddressFields from '@/components/DeliveryAddressFields';
 import ParcelSizeField from '@/components/create/ParcelSizeField';
 import { formatGrosz, effectiveSize, tariffs } from '../../server/shipping';
@@ -91,7 +92,7 @@ export default function EditProfile() {
     if (file) {
       setAvatarError('');
       try {
-        const { file_url } = await base44.integrations.Core.UploadFile({ file });
+        const { file_url } = await base44.integrations.Core.UploadFile({ file: await compressImage(file, 512, 0.84) });
         await base44.auth.updateMe({ avatar_url: file_url });
         await queryClient.invalidateQueries({ queryKey: ['currentUser'] });
       } catch {

@@ -1,3 +1,4 @@
+import { cardImage } from '@/lib/compressImage';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { productPath } from '@/lib/productPath';
@@ -10,7 +11,7 @@ export function SmallOffers({ items, delivery = false, onPick }) {
     <div className="dt-picks">
       {items.map((i) => (
         <Link key={i.id} to={productPath(i)} onClick={onPick}>
-          <img alt="" src={i.images?.[0]} loading="lazy" />
+          <img alt="" src={cardImage(i.images?.[0])} loading="lazy" />
           <span>{i.title}</span>
           <strong>{formatGrosz(Math.round(i.price * 100) + (delivery ? shippingFrom(i) : 0))}</strong>
         </Link>

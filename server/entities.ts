@@ -335,6 +335,17 @@ async function createBid(input: any, user: any) {
 
 export async function registerEntityRoutes(app: FastifyInstance) {
   registerTrackingRetries(app);
+  // Only serve a cached icon if the public avatar is still the exact same URL.
+  const iconFile = path.resolve(getConfig().STORAGE_ROOT, '.cards/icons.json');
+  const icons = new Map<string,string>();
+  try {
+    const entries = JSON.parse(await fs.readFile(iconFile, 'utf8'));
+    for (const [url, value] of Object.entries(entries)) {
+      if (typeof value === 'string' && /^data:image\/webp;base64,[A-Za-z0-9+/=]{1,24000}$/.test(value)) icons.set(url, value);
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') app.log.warn('Avatar previews unavailable');
+  }
   app.post('/api/orders/guest', { onRequest: app.csrfProtection, config: { rateLimit: { max: 3, timeWindow: '1 hour' } } }, async (request, reply) => {
     if (!process.env.SMTP_HOST || !process.env.SMTP_FROM) return reply.code(503).send({ error: 'email_unavailable' });
     const parsed = z.object({
@@ -442,6 +453,9 @@ export async function registerEntityRoutes(app: FastifyInstance) {
       rows = rows.map(row=>({...row,listing_count:byId.get(row.id)??0}));
     }
     if (name === 'User' && user?.role !== 'ADMIN') rows = rows.map(row => user && row.email === user.email ? row : ({ id: row.id, has_public_studio: row.has_public_studio, created_date: row.created_date, email: row.email, full_name: row.full_name?.includes("@") ? null : row.full_name, role: row.role, avatar_url: row.avatar_url, bio: row.bio, city: row.city, province: row.province, portfolio_active: row.portfolio_active, user_type: row.user_type, show_phone: row.show_phone, show_email: row.show_email, ...(row.show_phone ? { phone: row.phone } : {}) }));
+    if (name === 'User' && icons.size) {
+      rows = rows.map(row => icons.has(row.avatar_url) ? { ...row, avatar_preview: icons.get(row.avatar_url) } : row);
+    }
     if (name === 'Message') rows = user ? rows.filter(row => row.sender_email === user.email || row.receiver_email === user.email) : [];
     if (name === 'Order') rows = user ? rows.filter(row => (!row.guest && row.buyer_email === user.email) || row.seller_email === user.email || user.role === 'ADMIN') : [];
     if (name === 'PromotePayment' && user?.role !== 'ADMIN') rows = rows.filter(row => row.user_email === user?.email);

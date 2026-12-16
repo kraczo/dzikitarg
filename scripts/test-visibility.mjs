@@ -67,7 +67,13 @@ for(const choice of ['denied','granted']){
   else {
     const purchases=window.dataLayer.filter(args=>args[1]==='purchase');
     assert.equal(purchases.length,1);
-    assert.equal(purchases[0][2].items.length,2);
+    const purchase = purchases[0][2];
+    assert.equal(purchase.currency,'PLN');
+    assert.equal(purchase.transaction_id,'one');
+    assert.equal(purchase.value,90);
+    assert.equal(purchase.shipping,18.49);
+    assert.equal(purchase.items.reduce((sum, line) => sum + line.quantity * line.price, 0), purchase.value);
+    assert.equal(purchase.items.length,2);
     assert.equal(purchases[0][2].event_callback,event.detail.proceed);
     assert(window.dataLayer.some(args=>args[1]==='view_search_results' && args[2].zero_results));
     assert.equal(window.dzikiLanding,'Pinterest');

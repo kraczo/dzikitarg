@@ -99,7 +99,11 @@ export const base44 = {
   },
   studios: { list: () => api('/api/studios') },
   auth: {
-    async me() { return (await api('/api/auth/me')).user; },
+    async me() {
+      const { user } = await api('/api/auth/me?optional=1');
+      if (!user) throw new ApiError('unauthorized', 401, { error: 'unauthorized' });
+      return user;
+    },
     register: ({ email, password, invite }) => api('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password, invite }) }),
     loginViaEmailPassword: (email, password) => api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
     verifyOtp: ({ email, otpCode }) => api('/api/auth/email/verify', { method: 'POST', body: JSON.stringify({ email, code: otpCode }) }),

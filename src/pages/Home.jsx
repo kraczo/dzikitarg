@@ -110,7 +110,7 @@ export default function Home() {
       map[u.id] = {
         studio:u.has_public_studio ? {name:studioName(u),path:studioPath(u),created:u.created_date} : null,
         name: u.display_name || u.full_name || 'Twórca',
-        avatar: u.avatar_url || null,
+        avatar: u.avatar_preview || (/^https:\/\/(base44\.app|media\.base44\.com)\//.test(u.avatar_url) ? null : u.avatar_url),
       };
     });
     return map;

@@ -1,3 +1,4 @@
+import { cardImage } from '@/lib/compressImage';
 import { searchTest,rotateStudios } from '@/lib/discovery';
 import {GiftFinder,SmallOffers} from './Discovery';
 import { guidesFor } from '../../../server/knowledge';
@@ -79,7 +80,7 @@ function Rail({ visit, collection, items, params, user }) {
     <div className="shelf-head"><div>{collection.label && <small>{collection.label}</small>}<h2><Link to={collectionUrl} onClick={openCollection}>{collection.name} <sup>↗</sup></Link></h2>{collection.intro && <p>{collection.intro}</p>}</div>
     {previews.length>1 && <div className="arrows">{automatic && <button aria-label={paused?'Wznów przewijanie Nowo dodane':'Wstrzymaj przewijanie Nowo dodane'} aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?'▶':'Ⅱ'}</button>}{[-1,1].map(step=><button key={step} aria-label={collection.name+(step<0?' – przewiń w lewo':' – przewiń w prawo')} onClick={()=>scroll(step)}>{step<0?<ArrowLeft/>:<ArrowRight/>}</button>)}</div>}</div>
     <div ref={track} className="shelf-track" tabIndex={0} aria-label={collection.name}>{previews.map(item=><ListableTile key={item.id} item={item} user={user}><Link id={storefrontCardId(item.id,collection.id)} onClick={rememberCard} to={productPath(item)} state={{listingSearch:productSearch, homeVisit:visit}}>
-      <div className="shelf-image">{item.images?.[0] && <img src={item.images[0]} alt="" loading="lazy" decoding="async"/>}</div><div className="caption"><h3>{item.title}</h3><b>{item.price?.toLocaleString('pl-PL')} zł</b></div>{shippingLabel(item.workshop) && <p className="shipping-label">{shippingLabel(item.workshop)}</p>}
+      <div className="shelf-image">{item.images?.[0] && <img src={cardImage(item.images[0])} alt="" loading="lazy" decoding="async"/>}</div><div className="caption"><h3>{item.title}</h3><b>{item.price?.toLocaleString('pl-PL')} zł</b></div>{shippingLabel(item.workshop) && <p className="shipping-label">{shippingLabel(item.workshop)}</p>}
     </Link></ListableTile>)}</div>
   </section>;
 }

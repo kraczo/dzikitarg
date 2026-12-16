@@ -34,6 +34,7 @@ function html(template:string, page:Page) {
   const verification=process.env.PINTEREST_DOMAIN_VERIFY || '';
   const tags = [
     page.path==='/' && /^[a-zA-Z0-9_-]{10,120}$/.test(verification) && '<meta name="p:domain_verify" content="'+verification+'">',
+    page.path==='/' && !page.noindex && '<link rel="preload" as="image" fetchpriority="high" href="/brand/pracownie/swiatlo.webp">',
     !page.noindex && '<link rel="canonical" href="' + esc(canonical) + '">',
     page.product && page.image && '<link rel="preload" as="image" href="' + esc(image) + '">',
     page.graph?.length && '<script id="catalog-schema" type="application/ld+json">' +
@@ -60,7 +61,7 @@ function missing(status = 404): Page {
 function cards(items:Card[]) {
   return '<ul>' + items.map(item => {
     const image = absoluteImage(item.images[0] || '',origin);
-    const photo = image ? '<img loading="lazy" src="' + esc(image) + '" alt="' + esc(item.title) + '">' : '';
+    const photo = image ? '<img loading="lazy" src="' + esc(image + (image.startsWith(origin + '/api/media/') && !image.includes('?') ? '?preview=card' : '')) + '" alt="' + esc(item.title) + '">' : '';
     const price = (Array.isArray(item.sizeVariants) && item.sizeVariants.length ? 'od ' : '') + formatGrosz(Number(item.price) * 100);
     return '<li><a href="' + esc(productUrl(item)) + '">' + photo + esc(item.title) + '</a> ' + price + '</li>';
   }).join('') + '</ul>';

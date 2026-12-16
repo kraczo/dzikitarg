@@ -40,7 +40,14 @@ export async function buildServer() {
 
   // User agents are self-reported. Record only the matched token and the response status.
   app.addHook('onResponse', async (request, reply) => {
-    if (request.hostname !== 'dzikitarg.pl' || request.url.startsWith('/api/')) return;
+    if (request.hostname !== 'dzikitarg.pl') return;
+    // Keep counters only. Paths, IP addresses, query strings and order IDs are never stored.
+    const api = request.url.startsWith('/api/');
+    if (reply.statusCode === 404 || reply.statusCode >= 500) {
+      await recordVisit(api ? 'http:api' : 'http:page', reply.statusCode)
+        .catch(() => request.log.warn('HTTP count unavailable'));
+    }
+    if (api) return;
     const token = request.headers['user-agent']?.match(/\b(Pinterestbot|Googlebot|bingbot|OAI-SearchBot|GPTBot|ChatGPT-User|Claude-SearchBot|ClaudeBot|PerplexityBot|Perplexity-User)\b/i);
     if (token && request.method==='GET') await recordVisit('bot:'+token[1].toLowerCase(),reply.statusCode).catch(()=>request.log.warn('Crawler count unavailable'));
     if (token) request.log.info({ crawler:token[1], status:reply.statusCode }, 'catalog crawl');
@@ -76,6 +83,13 @@ export async function buildServer() {
     }
     const filePath = path.resolve(config.STORAGE_ROOT, file.storageKey);
     if (!filePath.startsWith(`${path.resolve(config.STORAGE_ROOT)}${path.sep}`) || !fs.existsSync(filePath)) return reply.code(404).send({ error: 'file_missing' });
+    // Check access and the original first. A missing preview must never hide an offer.
+    if (!file.isPrivate && (request.query as { preview?: string }).preview === 'card') {
+      const thumb = path.resolve(config.STORAGE_ROOT, '.cards', file.id + '.webp');
+      if (fs.existsSync(thumb)) {
+        return reply.header('Cache-Control', 'private, max-age=86400').type('image/webp').send(fs.createReadStream(thumb));
+      }
+    }
     reply.header('Cache-Control', file.isPrivate ? 'private, no-store' : 'private, max-age=86400');
     return reply.type(file.mimeType).send(fs.createReadStream(filePath));
   });

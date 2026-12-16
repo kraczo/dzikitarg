@@ -81,7 +81,9 @@ export async function registerAuthRoutes(app: FastifyInstance) {
   app.get('/api/auth/me', { config: { rateLimit: {} } }, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
     const user = await currentUser(request);
-    return user ? { user: publicUser(user) } : reply.code(401).send({ error: 'unauthorized' });
+    if (user) return { user: publicUser(user) };
+    if ((request.query as { optional?: string }).optional === '1') return { user: null };
+    return reply.code(401).send({ error: 'unauthorized' });
   });
   app.post('/api/auth/register', { onRequest: app.csrfProtection, config: { rateLimit: { max: 5, timeWindow: '1 hour' } } }, async (request, reply) => {
     const parsed = credentials.extend({invite:z.string().regex(/^[a-zA-Z0-9_-]{1,120}$/).nullish()}).safeParse(request.body);

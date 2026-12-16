@@ -1,3 +1,4 @@
+import { cardImage } from '@/lib/compressImage';
 import { soldItemLabel } from '@/lib/saleStatus';
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -22,7 +23,7 @@ function ListCards({ items, remove, restore, busy, removed = [], listName }) {
           <Undo2 size={16} aria-hidden="true"/> Cofnij
         </button>
       </> : <>
-        <Link to={productPath(item)}>{item.images?.[0] && <img src={item.images[0]} loading="lazy" alt=""/>}
+        <Link to={productPath(item)}>{item.images?.[0] && <img src={cardImage(item.images[0])} loading="lazy" alt=""/>}
           <h3>{item.title}</h3><p>{Number(item.price).toLocaleString('pl-PL')} zł{item.status==='sold' && ' · ' + soldItemLabel(item)}</p>
           {shippingLabel(item.workshop) && <p className="shipping-label">{shippingLabel(item.workshop)}</p>}
         </Link>{remove && <button type="button" disabled={busy} onClick={()=>remove(item,index)}>Usuń z listy</button>}

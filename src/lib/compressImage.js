@@ -43,14 +43,7 @@ export async function compressThumbnail(file) {
   return compressImage(file, 400, 0.75);
 }
 
-/**
- * Build a srcset string from a base image URL for responsive loading.
- * Works with Cloudflare Image Resizing or plain URLs (returns single src if no transform).
- * @param {string} url - Original image URL
- * @param {number[]} widths - Array of widths e.g. [400, 800, 1200]
- * @returns {string} srcset value
- */
-export function buildSrcSet() {
-  // Cloudflare Image Resizing not available — return empty string so <img> uses src directly
-  return '';
+// Full-size links stay unchanged on product pages and in structured data.
+export function cardImage(src) {
+  return /^\/api\/media\/c[a-z0-9]+$/.test(src) ? src + '?preview=card' : src;
 }
